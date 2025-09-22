@@ -1,0 +1,40 @@
+{
+  "name": "Nostr Web Archiver",
+  "description": "Archive websites and publish them to blossom for decentralized preservation",
+  "version": "$VERSION",
+  "permissions": [
+    "debugger",
+    "contextMenus",
+    "tabs",
+    "activeTab",
+    "storage",
+    "unlimitedStorage",
+    "webRequest"
+  ],
+  "content_security_policy": "script-src 'self' 'unsafe-eval'; object-src 'self'",
+  "background": {
+    "service_worker": "bg.js"
+  },
+  "icons": {
+    "32": "$ICON",
+    "128": "$ICON"
+  },
+  "action": {
+    "default_icon": {
+      "32": "$ICON"
+    },
+    "default_title": "Nostr Web Archiver",
+    "default_popup": "popup.html"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["pdf/*", "ruffle/*"],
+      "matches": ["*://*/*"]
+    }
+  ],
+  "host_permissions": ["*://*/*"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "manifest_version": 3
+}
