@@ -446,37 +446,8 @@ class ArchiveWebApp extends ReplayWebApp {
     return "";
   }
 
-  renderNavEnd() {
-    return html`<a
-        href="https://github.com/yourusername/nostr-web-archiver#readme"
-        target="_blank"
-        class="navbar-item is-size-6"
-      >
-        <fa-icon .svg="${fasHelp}" aria-hidden="true"></fa-icon
-        ><span>&nbsp;User Guide</span>
-      </a>
-      <a
-        href="?about"
-        @click="${
-          // @ts-expect-error - TS7006 - Parameter 'e' implicitly has an 'any' type.
-          (e) => {
-            e.preventDefault();
-            this.showAbout = true;
-          }
-        }"
-        class="navbar-item is-size-6"
-        >About
-      </a>`;
-  }
-
   renderNavBrand() {
-    return html` <fa-icon
-      .svg="${awpBrandLockupColor}"
-      size=""
-      width="9.5rem"
-      height="1.25rem"
-      aria-hidden="true"
-    ></fa-icon>`;
+    return html` nostr archiver extension`;
   }
 
   renderHomeIndex() {
@@ -926,25 +897,13 @@ class ArchiveWebApp extends ReplayWebApp {
     }
   }
 
-  getDeployType() {
-    if (IS_APP) {
-      return "App";
-    }
-
-    if (this.embed) {
-      return "Embedded";
-    }
-
-    return "Extension";
-  }
-
   renderAbout() {
     return html`
       <div class="modal is-active">
         <div class="modal-background" @click="${this.onAboutClose}"></div>
           <div class="modal-card">
             <header class="modal-card-head">
-              <p class="modal-card-title">About Nostr Web Archiver</p>
+              <p class="modal-card-title">About</p>
               <button class="delete" aria-label="close" @click="${
                 this.onAboutClose
               }"></button>
@@ -952,53 +911,13 @@ class ArchiveWebApp extends ReplayWebApp {
             <section class="modal-card-body">
               <div class="container">
                 <div class="content">
-                  <div class="is-flex">
-                    <div class="has-text-centered" style="width: 220px">
-                      <fa-icon class="logo" size="48px" .svg="${awpLogo}"></fa-icon>
-                      <div style="font-size: smaller; margin-bottom: 1em">${this.getDeployType()} v${VERSION}</div>
-                    </div>
-
-                    ${
-                      IS_APP
-                        ? html`
-                            <p>
-                              Nostr Web Archiver is a browser extension for
-                              Windows and Linux that allows users to archive
-                              webpages as they browse
-                            </p>
-                          `
-                        : html` <p>
-                            Nostr Web Archiver allows users to archive webpages
-                            directly in your browser!
-                          </p>`
-                    }
-                  </div>
-
-                  <p>See the <a href="https://github.com/yourusername/nostr-web-archiver#readme" target="_blank">Nostr Web Archiver README</a> for more info on how to use this tool.</p>
+                  <p>Nostr Archiver Extension is a browser extension for archiving websites and publishing them to Blossom and announcing them on Nostr. The goal is to replace archive.org with a decentralized, crowdsourced, and crowdfunded effort to preserve the legacy of the web, fix the problem of broken links, and harness the power of the multitude instead of delegating this important job to a single organization.</p>
 
                   <p>Full source code is available at:
-                    <a href="https://github.com/yourusername/nostr-web-archiver" target="_blank">https://github.com/yourusername/nostr-web-archiver</a>
+                    <a href="https://gitworkshop.dev/npub180cvv07tjdrrgpa0j7j7tmnyl2yr6yr7l8j4s3evf6u64th6gkwsyjh6w6/nostr-archiver-extension" target="_blank">this NIP-34/GRASP-powered repository</a>.
                   </p>
 
-                  <p>Nostr Web Archiver is a fork of <a href="https://github.com/webrecorder/archiveweb.page" target="_blank">ArchiveWeb.page</a> by the <a href="https://webrecorder.net/" target="_blank">Webrecorder Project</a>.</p>
-
-                  <h3>Privacy Policy</h3>
-                  <p class="is-size-7">Nostr Web Archiver allows users to archive what they browse, storing captured data directly in the browser.
-                  Users can download this data as files to their hard drive. Users can also delete any and all archived data at any time.
-                  Nostr Web Archiver does not collect any usage or tracking data.</p>
-
-                  <p class="is-size-7">Nostr Web Archiver includes sharing options for each archive collection. Users can choose to share select archives on Nostr relays using the Blossom protocol for decentralized storage.
-                  Once shared on this network, the data may become accessible to others.
-                  All archived items are private and not shared by default, unless explicitly opted-in by the user. (A warning is displayed when sharing via IPFS.)</p>
-
-                  <h4>Disclaimer of Warranties</h4>
-                  <p class="is-size-7">The application is provided "as is" without any guarantees.</p>
-                  <details class="is-size-7">
-                    <summary>Legalese:</summary>
-                    <p style="font-size: 0.8rem">DISCLAIMER OF SOFTWARE WARRANTY. WEBRECORDER SOFTWARE PROVIDES THIS SOFTWARE TO YOU "AS AVAILABLE"
-                    AND WITHOUT WARRANTY OF ANY KIND, EXPRESS, IMPLIED OR OTHERWISE,
-                    INCLUDING WITHOUT LIMITATION ANY WARRANTY OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.</p>
-                  </details>
+                  <p>Nostr Archiver Extension is a fork of <a href="https://github.com/webrecorder/archiveweb.page" target="_blank">ArchiveWeb.page</a> by the <a href="https://webrecorder.net/" target="_blank">Webrecorder Project</a> with whatever legalese that may come with.</p>
 
                   <div class="has-text-centered">
                     <a class="button is-warning" href="#" @click="${
