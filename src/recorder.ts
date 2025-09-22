@@ -10,17 +10,8 @@ import {
 
 import { Buffer } from "buffer";
 
-// @ts-expect-error - Missing types
-import behaviors from "browsertrix-behaviors/dist/behaviors.js";
 import extractPDF from "@/static/extractPDF.js";
 
-import {
-  BEHAVIOR_WAIT_LOAD,
-  BEHAVIOR_READY_START,
-  BEHAVIOR_RUNNING,
-  BEHAVIOR_PAUSED,
-  BEHAVIOR_DONE,
-} from "./consts";
 import { getLocalOption } from "./localstorage";
 
 const encoder = new TextEncoder();
@@ -30,8 +21,6 @@ const MAX_CONCURRENT_FETCH = 6;
 const MAIN_INJECT_URL = "__awp_main_inject__";
 
 const IFRAME_INJECT_URL = "__awp_iframe_inject__";
-
-const BEHAVIOR_LOG_FUNC = "__bx_log";
 
 // ===========================================================================
 // @ts-expect-error - TS7006 - Parameter 'time' implicitly has an 'any' type.
@@ -134,22 +123,6 @@ class Recorder {
     // @ts-expect-error - TS2339 - Property '_cacheSessionTotal' does not exist on type 'Recorder'.
     this._cacheSessionTotal = 0;
 
-    // @ts-expect-error - TS2339 - Property 'behaviorInitStr' does not exist on type 'Recorder'.
-    this.behaviorInitStr = JSON.stringify({
-      autofetch: true,
-      autoplay: true,
-      autoscroll: true,
-      siteSpecific: true,
-      log: BEHAVIOR_LOG_FUNC,
-    });
-
-    // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'Recorder'.
-    this.behaviorState = BEHAVIOR_WAIT_LOAD;
-    // @ts-expect-error - TS2339 - Property 'behaviorData' does not exist on type 'Recorder'.
-    this.behaviorData = null;
-    // @ts-expect-error - TS2339 - Property 'autorun' does not exist on type 'Recorder'.
-    this.autorun = false;
-
     // @ts-expect-error - TS2339 - Property 'defaultFetchOpts' does not exist on type 'Recorder'.
     this.defaultFetchOpts = {
       redirect: "manual",
@@ -166,12 +139,6 @@ class Recorder {
       (await getLocalOption("archiveScreenshots")) === "1";
     this.archivePDF = (await getLocalOption("archivePDF")) === "1";
     this.disableMSE = (await getLocalOption("disableMSE")) === "1";
-  }
-
-  // @ts-expect-error - TS7006 - Parameter 'autorun' implicitly has an 'any' type.
-  setAutoRunBehavior(autorun) {
-    // @ts-expect-error - TS2339 - Property 'autorun' does not exist on type 'Recorder'.
-    this.autorun = autorun;
   }
 
   // @ts-expect-error - TS7006 - Parameter 'path' implicitly has an 'any' type.
@@ -192,13 +159,7 @@ class Recorder {
 
   getInjectScript() {
     return (
-      behaviors +
-      `;
-    self.__bx_behaviors.init(${
-      // @ts-expect-error - TS2339 - Property 'behaviorInitStr' does not exist on type 'Recorder'.
-      this.behaviorInitStr
-    });
-
+      `
     window.addEventListener("beforeunload", () => {});\n` +
       (this.archiveFlash ? this.getFlashInjectScript() : "") +
       (this.disableMSE ? DISABLE_MEDIASOURCE_SCRIPT : "")
@@ -236,11 +197,6 @@ class Recorder {
     this.stopping = true;
 
     const domSnapshot = await this.getFullText(true);
-
-    // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'Recorder'.
-    if (this.behaviorState === BEHAVIOR_RUNNING) {
-      this.toggleBehaviors();
-    }
 
     try {
       await Promise.race([
@@ -412,12 +368,6 @@ class Recorder {
       recording: this.running,
       // @ts-expect-error - TS2339 - Property 'firstPageStarted' does not exist on type 'Recorder'.
       firstPageStarted: this.firstPageStarted,
-      // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'Recorder'.
-      behaviorState: this.behaviorState,
-      // @ts-expect-error - TS2339 - Property 'behaviorData' does not exist on type 'Recorder'.
-      behaviorData: this.behaviorData,
-      // @ts-expect-error - TS2339 - Property 'autorun' does not exist on type 'Recorder'.
-      autorun: this.autorun,
       // @ts-expect-error - TS2339 - Property 'sizeTotal' does not exist on type 'Recorder'.
       sizeTotal: this.sizeTotal,
       // @ts-expect-error - TS2339 - Property 'sizeNew' does not exist on type 'Recorder'.
@@ -444,18 +394,6 @@ class Recorder {
 
   async _doInjectTopFrame() {
     await this.newDocEval(MAIN_INJECT_URL, this.getInjectScript());
-
-    // @ts-expect-error - TS7031 - Binding element 'data' implicitly has an 'any' type. | TS7031 - Binding element 'type' implicitly has an 'any' type.
-    await this.exposeFunction(BEHAVIOR_LOG_FUNC, ({ data, type }) => {
-      switch (type) {
-        case "info":
-          // @ts-expect-error - TS2339 - Property 'behaviorData' does not exist on type 'Recorder'.
-          this.behaviorData = data;
-          //console.log("bx log", JSON.stringify(data));
-          this.updateStatus();
-          break;
-      }
-    });
   }
 
   // @ts-expect-error - TS7006 - Parameter 'name' implicitly has an 'any' type. | TS7006 - Parameter 'source' implicitly has an 'any' type.
@@ -492,45 +430,6 @@ class Recorder {
     } catch (e) {
       console.warn(e);
     }
-  }
-
-  toggleBehaviors() {
-    // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'Recorder'.
-    switch (this.behaviorState) {
-      case BEHAVIOR_WAIT_LOAD:
-      case BEHAVIOR_DONE:
-        break;
-
-      case BEHAVIOR_READY_START:
-        this.pageEval(
-          "__awp_behavior_run__",
-          "self.__bx_behaviors.run();",
-          // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'Recorder'.
-        ).then(() => (this.behaviorState = BEHAVIOR_DONE));
-        // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'Recorder'.
-        this.behaviorState = BEHAVIOR_RUNNING;
-        break;
-
-      case BEHAVIOR_RUNNING:
-        this.pageEval(
-          "__awp_behavior_unpause__",
-          "self.__bx_behaviors.pause();",
-        );
-        // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'Recorder'.
-        this.behaviorState = BEHAVIOR_PAUSED;
-        break;
-
-      case BEHAVIOR_PAUSED:
-        this.pageEval(
-          "__awp_behavior_unpause__",
-          "self.__bx_behaviors.unpause();",
-        );
-        // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'Recorder'.
-        this.behaviorState = BEHAVIOR_RUNNING;
-        break;
-    }
-
-    this.updateStatus();
   }
 
   // @ts-expect-error - TS7006 - Parameter 'name' implicitly has an 'any' type. | TS7006 - Parameter 'func' implicitly has an 'any' type.
@@ -855,14 +754,6 @@ class Recorder {
         this.handleWindowOpen(params.url, sessions);
         break;
 
-      case "Page.javascriptDialogOpening":
-        // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'Recorder'.
-        if (this.behaviorState === BEHAVIOR_RUNNING) {
-          // @ts-expect-error - TS2345 - Argument of type '{ accept: boolean; }' is not assignable to parameter of type 'null | undefined'.
-          await this.send("Page.handleJavaScriptDialog", { accept: false });
-        }
-        break;
-
       case "Debugger.paused":
         // only unpause for beforeunload event
         // could be paused for regular breakpoint if debugging via devtools
@@ -1078,8 +969,7 @@ class Recorder {
     // if not, unpause but don't extract full text
     const ourUnload = params.callFrames[0].url === MAIN_INJECT_URL;
 
-    // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'Recorder'.
-    if (ourUnload && this.behaviorState !== BEHAVIOR_WAIT_LOAD) {
+    if (ourUnload) {
       domSnapshot = await this.getFullText(true);
     }
 
@@ -1092,13 +982,7 @@ class Recorder {
       console.warn(e);
     }
 
-    // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'Recorder'.
-    if (this.behaviorState === BEHAVIOR_RUNNING) {
-      await this.toggleBehaviors();
-    }
-
-    // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'Recorder'.
-    if (ourUnload && this.behaviorState !== BEHAVIOR_WAIT_LOAD) {
+    if (ourUnload) {
       this.flushPending();
 
       await this.commitPage(currPage, domSnapshot, true);
@@ -1245,11 +1129,6 @@ class Recorder {
     // @ts-expect-error - TS2339 - Property 'pdfLoadURL' does not exist on type 'Recorder'.
     this.pdfLoadURL = null;
 
-    // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'Recorder'.
-    this.behaviorState = BEHAVIOR_WAIT_LOAD;
-    // @ts-expect-error - TS2339 - Property 'behaviorData' does not exist on type 'Recorder'.
-    this.behaviorData = null;
-
     // @ts-expect-error - TS2339 - Property 'numPages' does not exist on type 'Recorder'.
     this.numPages++;
 
@@ -1332,13 +1211,7 @@ class Recorder {
     // don't mark as ready if page changed
     // @ts-expect-error - TS2339 - Property 'pageInfo' does not exist on type 'Recorder'.
     if (pageInfo === this.pageInfo) {
-      // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'Recorder'.
-      this.behaviorState = BEHAVIOR_READY_START;
-
-      // @ts-expect-error - TS2339 - Property 'autorun' does not exist on type 'Recorder'.
-      if (this.autorun) {
-        await this.toggleBehaviors();
-      }
+      // page ready
     }
   }
 
@@ -1823,12 +1696,9 @@ class Recorder {
     // @ts-expect-error - TS2339 - Property '_fetchUrls' does not exist on type 'Recorder'.
     this._fetchUrls.add(request.url);
 
-    const expression = `self.__bx_behaviors.doAsyncFetch("${request.url}")`;
-
     console.log("Start Async Load: " + request.url);
 
-    await this.pageEval("__awp_async_fetch__", expression, sessions);
-    //console.log("Async Fetch Result: " + JSON.stringify(result));
+    // removed browsertrix behaviors
   }
 
   // @ts-expect-error - TS7006 - Parameter 'request' implicitly has an 'any' type. | TS7006 - Parameter 'sessions' implicitly has an 'any' type.

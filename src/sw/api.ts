@@ -2,14 +2,10 @@ import { API, type SWCollections, tsToDate } from "@webrecorder/wabac/swlib";
 
 import { Downloader, type Metadata } from "./downloader";
 import { Signer } from "./keystore";
-import { ipfsAdd, ipfsRemove, setAutoIPFSUrl } from "./ipfsutils";
 import { RecProxy } from "./recproxy";
-import { type Collection } from "@webrecorder/wabac/swlib";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type RouteMatch = Record<string, any>;
-
-declare let self: ServiceWorkerGlobalScope;
 
 const DEFAULT_SOFTWARE_STRING = `Nostr Web Archiver ${__AWP_VERSION__}, using warcio.js ${__WARCIO_VERSION__}`;
 
@@ -37,9 +33,7 @@ class ExtAPI extends API {
       uploadDelete: ["c/:coll/upload", "DELETE"],
       recPending: "c/:coll/recPending",
       pageTitle: ["c/:coll/pageTitle", "POST"],
-      ipfsAdd: ["c/:coll/ipfs", "POST"],
-      ipfsRemove: ["c/:coll/ipfs", "DELETE"],
-      ipfsDaemonUrl: ["ipfs/daemonUrl", "POST"],
+      nostrShare: ["c/:coll/nostr", "POST"],
       publicKey: "publicKey",
     };
   }
@@ -76,16 +70,8 @@ class ExtAPI extends API {
       case "publicKey":
         return await this.getPublicKey();
 
-      case "ipfsAdd":
-        //return await this.startIpfsAdd(event, request, params.coll);
-        return {};
-
-      case "ipfsRemove":
-        //return await this.ipfsRemove(request, params.coll);
-        return {};
-
-      case "ipfsDaemonUrl":
-        return await this.setIPFSDaemonUrlFromBody(request);
+      case "nostrShare":
+        return await this.nostrShare(request, params.coll);
 
       default:
         return await super.handleApi(request, params, event);
@@ -282,70 +268,6 @@ class ExtAPI extends API {
     return { numPending };
   }
 
-  async prepareColl(collId: string, request: Request) {
-    const coll = await this.collections.loadColl(collId);
-    if (!coll) {
-      return { error: "collection_not_found" };
-    }
-
-    const body = await this.setIPFSDaemonUrlFromBody(request);
-
-    return { coll, body };
-  }
-
-  async setIPFSDaemonUrlFromBody(request: Request) {
-    let body;
-
-    try {
-      body = await request.json();
-      if (body.ipfsDaemonUrl) {
-        setAutoIPFSUrl(body.ipfsDaemonUrl);
-      }
-    } catch (_e: unknown) {
-      body = {};
-    }
-
-    return body;
-  }
-
-  async startIpfsAdd(event: FetchEvent, request: Request, collId: string) {
-    const { coll, body } = await this.prepareColl(collId, request);
-
-    const client = await self.clients.get(event.clientId);
-
-    const p = runIPFSAdd(
-      collId,
-      coll,
-      client,
-      this.downloaderOpts(),
-      this.collections,
-      body,
-    );
-
-    if (event.waitUntil) {
-      event.waitUntil(p);
-    }
-
-    try {
-      await p;
-    } catch (_e) {
-      return { error: "ipfs_not_available" };
-    }
-
-    return { collId };
-  }
-
-  async ipfsRemove(request: Request, collId: string) {
-    const { coll } = await this.prepareColl(collId, request);
-
-    if (await ipfsRemove(coll)) {
-      await this.collections.updateMetadata(coll.name, coll.config.metadata);
-      return { removed: true };
-    }
-
-    return { removed: false };
-  }
-
   async updatePageTitle(collId: string, request: Request) {
     const json = await request.json();
     const { url, title } = json;
@@ -391,52 +313,12 @@ class ExtAPI extends API {
       return { publicKey: keys.public };
     }
   }
-}
 
-// ===========================================================================
-async function runIPFSAdd(
-  collId: string,
-  coll: Collection,
-  client: Client | undefined,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  opts: any,
-  collections: SWCollections,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  replayOpts: any,
-) {
-  let size = 0;
-  let totalSize = 0;
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const sendMessage = (type: string, result: any = null) => {
-    if (client) {
-      client.postMessage({
-        type,
-        collId,
-        size,
-        result,
-        totalSize,
-      });
-    }
-  };
-
-  const { url, cid } = await ipfsAdd(
-    coll,
-    opts,
-    replayOpts,
-    (incSize: number, _totalSize: number) => {
-      size += incSize;
-      totalSize = _totalSize;
-      sendMessage("ipfsProgress");
-    },
-  );
-
-  const result = { cid, ipfsURL: url };
-
-  sendMessage("ipfsAdd", result);
-
-  if (coll.config.metadata) {
-    await collections.updateMetadata(coll.name, coll.config.metadata);
+  async nostrShare(request: Request, collId: string) {
+    // TODO: Implement nostr sharing
+    // Publish the collection to nostr
+    console.log("Nostr share for", collId);
+    return { shared: true };
   }
 }
 

@@ -4,24 +4,15 @@ import prettyBytes from "pretty-bytes";
 
 import fasDownload from "@fortawesome/fontawesome-free/svgs/solid/download.svg";
 import fasUpload from "@fortawesome/fontawesome-free/svgs/solid/upload.svg";
-import fasSync from "@fortawesome/fontawesome-free/svgs/solid/sync-alt.svg";
-import fasCheck from "@fortawesome/fontawesome-free/svgs/solid/check-circle.svg";
 import fasCopy from "@fortawesome/fontawesome-free/svgs/regular/copy.svg";
-import fasCaretUp from "@fortawesome/fontawesome-free/svgs/solid/caret-up.svg";
 import fasShare from "@fortawesome/fontawesome-free/svgs/solid/share.svg";
-import fasReshare from "@fortawesome/fontawesome-free/svgs/solid/retweet.svg";
-import fasX from "@fortawesome/fontawesome-free/svgs/solid/times.svg";
-import fasCloudArrowUp from "@fortawesome/fontawesome-free/svgs/solid/cloud-upload-alt.svg";
 
 import { ItemInfo } from "replaywebpage";
 import wrRec from "../assets/icons/recLogo.svg";
 import { type WrRecItem } from "../types";
 
-const REPLAY_URL = "https://replayweb.page/";
-
 //============================================================================
 class WrRecCollInfo extends ItemInfo {
-  ipfsURL: string | null = null;
   shareWait = false;
   showShareMenu = false;
   shareWarn = false;
@@ -32,14 +23,11 @@ class WrRecCollInfo extends ItemInfo {
   item: WrRecItem | null = null;
   isUploadNeeded?: boolean;
   shareOpts: TODOFixMe;
-  ipfsOpts: TODOFixMe;
-  btrixOpts: TODOFixMe;
 
   static get properties() {
     return {
       item: { type: Object },
       detailed: { type: Boolean },
-      ipfsURL: { type: String },
       shareWait: { type: Boolean },
       showShareMenu: { type: Boolean },
       shareWarn: { type: Boolean },
@@ -49,8 +37,6 @@ class WrRecCollInfo extends ItemInfo {
       isUploadNeeded: { type: Boolean },
 
       shareOpts: { type: Object },
-      btrixOpts: { type: Object },
-      ipfsOpts: { type: Object },
     };
   }
 
@@ -125,9 +111,7 @@ class WrRecCollInfo extends ItemInfo {
   // @ts-expect-error - TS7006 - Parameter 'changedProps' implicitly has an 'any' type.
   updated(changedProps) {
     if (changedProps.has("shareOpts") && this.shareOpts) {
-      const { ipfsOpts, btrixOpts } = this.shareOpts;
-      this.ipfsOpts = ipfsOpts;
-      this.btrixOpts = btrixOpts;
+      // shareOpts updated
     }
 
     if (changedProps.has("coll") && this.item) {
@@ -137,10 +121,6 @@ class WrRecCollInfo extends ItemInfo {
         this.item.sourceUrl !== "local://main.archive"
       ) {
         this.item = { ...this.item, sourceUrl: "local://main.archive" };
-      }
-
-      if (this.item.ipfsPins?.length) {
-        this.ipfsURL = this.item.ipfsPins[this.item.ipfsPins.length - 1].url;
       }
 
       this.isUploadNeeded = Boolean(
@@ -153,8 +133,7 @@ class WrRecCollInfo extends ItemInfo {
     const coll = this.item;
     const detailed = this.detailed;
 
-    const hasUpload = !!this.btrixOpts;
-    const hasIpfs = !!this.ipfsOpts && this.ipfsOpts.daemonUrl;
+    const hasNostr = !!this.shareOpts?.nostrPubKey;
 
     return html`
       <div class="columns">
@@ -212,26 +191,15 @@ class WrRecCollInfo extends ItemInfo {
           </div>
         </div>
 
-        ${hasUpload
+        ${hasNostr
           ? html`
-              <div class="column is-1">
-                <p class="minihead">Upload</p>
+              <div class="column">
+                <p class="minihead">Share (via Nostr)</p>
                 <div class="button-row is-flex">
-                  ${hasUpload ? this.renderBtrixUpload() : ""}
+                  ${hasNostr ? this.renderNostrSharing() : ""}
                 </div>
               </div>
             `
-          : html` <div class="column"></div> `}
-        ${hasIpfs
-          ? html`
-        </div>
-          <div class="column">
-          <p class="minihead">Share (via IPFS)</p>
-          <div class="button-row is-flex">
-          ${hasIpfs ? this.renderIPFSSharing() : ""}
-          </div>
-        </div>
-        `
           : ""}
         ${coll?.loadUrl
           ? html` <div class="column is-3">
@@ -248,188 +216,7 @@ class WrRecCollInfo extends ItemInfo {
             </div>`
           : ""}
       </div>
-      ${this.shareWarn ? this.renderShareWarn() : ""}
     `;
-  }
-
-  renderIPFSSharing() {
-    return this.ipfsURL
-      ? html`
-          <div class="is-flex is-flex-direction-column">
-            <div
-              class="dropdown is-up ${this.showShareMenu ? "is-active" : ""}"
-            >
-              <div class="dropdown-trigger">
-                <button
-                  @click="${this.onShowShareMenu}"
-                  class="button is-link is-light is-small ${this.shareWait
-                    ? "is-loading"
-                    : ""}"
-                  aria-haspopup="true"
-                  aria-controls="dropdown-menu"
-                >
-                  <span>Sharing!</span>
-                  <span class="icon">
-                    <fa-icon .svg=${fasCaretUp}></fa-icon>
-                  </span>
-                </button>
-              </div>
-              <div
-                class="dropdown-menu"
-                id="dropdown-menu"
-                role="menu"
-                style="z-index: 100"
-              >
-                <div class="dropdown-content">
-                  <div class="dropdown-item">
-                    <i class="is-size-7">${this.ipfsOpts?.message || ""}</i>
-                  </div>
-                  <hr class="dropdown-divider" />
-                  <a @click="${this.onPin}" class="dropdown-item">
-                    <span class="icon is-small">
-                      <fa-icon .svg="${fasReshare}"></fa-icon>
-                    </span>
-                    Reshare Latest
-                  </a>
-                  <hr class="dropdown-divider" />
-                  <a @click="${this.onCopyIPFSLink}" class="dropdown-item">
-                    <span class="icon is-small">
-                      <fa-icon size="0.8em" .svg="${fasShare}"></fa-icon>
-                    </span>
-                    Copy IPFS URL
-                  </a>
-                  <a
-                    @click="${this.onCopyGatewayLink}"
-                    class="has-text-weight-bold dropdown-item"
-                  >
-                    <span class="icon is-small">
-                      <fa-icon size="0.8em" .svg="${fasShare}"></fa-icon>
-                    </span>
-                    Copy Gateway Link
-                  </a>
-                  <a @click="${this.onCopyRWPLink}" class="dropdown-item">
-                    <span class="icon is-small">
-                      <fa-icon size="0.8em" .svg="${fasShare}"></fa-icon>
-                    </span>
-                    Copy Shareable ReplayWeb.page Link
-                  </a>
-                </div>
-              </div>
-            </div>
-            <progress
-              value="${this.shareProgressSize}"
-              max="${this.shareProgressTotalSize}"
-              class="progress is-small ${this.shareProgressTotalSize
-                ? "mini"
-                : "is-hidden"}"
-            ></progress>
-          </div>
-
-          <button class="button is-small" @click="${this.onUnpin}">
-            <span class="icon is-small">
-              <fa-icon .svg="${fasX}"></fa-icon>
-            </span>
-            <span>Stop Sharing</span>
-          </button>
-        `
-      : html`
-          <div class="is-flex is-flex-direction-column">
-            <button
-              class="button is-small ${this.shareWait ? "is-loading" : ""}"
-              @click="${this.onPinOrWarn}"
-            >
-              <span class="icon is-small">
-                <fa-icon .svg="${fasShare}"></fa-icon>
-              </span>
-              <span>Start</span>
-            </button>
-            <progress
-              value="${this.shareProgressSize}"
-              max="${this.shareProgressTotalSize}"
-              class="progress is-small ${this.shareProgressTotalSize
-                ? "mini"
-                : "is-hidden"}"
-            ></progress>
-          </div>
-        `;
-  }
-
-  renderBtrixUpload() {
-    const { uploadId, uploadTime } = this.item!;
-
-    return html`
-      <div class="is-flex is-flex-direction-column">
-        <button
-          @click="${this.onUpload}"
-          class="button is-small"
-          title="Upload to Browsertrix"
-        >
-          <span class="icon">
-            ${uploadTime && uploadId
-              ? !this.isUploadNeeded
-                ? html`
-                    <fa-icon
-                      aria-hidden="true"
-                      class="has-text-success"
-                      .svg="${fasCheck}"
-                    ></fa-icon>
-                  `
-                : html`
-                    <fa-icon
-                      aria-hidden="true"
-                      class="has-text-warning-dark"
-                      .svg="${fasSync}"
-                    ></fa-icon>
-                  `
-              : html`
-                  <fa-icon
-                    aria-hidden="true"
-                    size="1.5em"
-                    .svg="${fasCloudArrowUp}"
-                  ></fa-icon>
-                `}
-          </span>
-        </button>
-      </div>
-    `;
-  }
-
-  renderShareWarn() {
-    return html` <wr-modal
-      bgClass="has-background-warning"
-      @modal-closed="${() => (this.shareWarn = false)}"
-      title="Start Sharing?"
-    >
-      <div class="content is-size-7">
-        <p>
-          Do you want to share all the content in "<i>${this.item?.title}</i>"
-          via IPFS, a peer-to-peer distributed storage network?
-        </p>
-        <p>
-          Your archiving session will have a unique link which can be shared
-          with others to load and replay on-demand in ReplayWeb.page. This
-          feature is experimental and likely works best with smaller archives.
-        </p>
-        <p>You can cancel sharing at any time.</p>
-        <p>
-          <b
-            >Once shared, this data leaves your computer and can be read by
-            others.</b
-          >
-        </p>
-        <p>If you do not wish to share this data, click Cancel.</p>
-      </div>
-      <div class="content">
-        <label class="checkbox" for="sharewarn">
-          <input @change="${this.toggleShareWarn}" type="checkbox" />
-          Don't show this message again
-        </label>
-      </div>
-      <button @click="${this.onPin}" class="button is-primary">Share</button>
-      <button @click="${() => (this.shareWarn = false)}" class="button">
-        Cancel
-      </button>
-    </wr-modal>`;
   }
 
   onShowImport() {
@@ -471,169 +258,91 @@ class WrRecCollInfo extends ItemInfo {
     );
   }
 
+  renderShareWarn() {
+    return html` <wr-modal
+      bgClass="has-background-warning"
+      @modal-closed="${() => (this.shareWarn = false)}"
+      title="Share to Nostr?"
+    >
+      <div class="content is-size-7">
+        <p>
+          Do you want to share all the content in "<i>${this.item?.title}</i>"
+          via Nostr?
+        </p>
+        <p>Your archiving session will be published as a Nostr event.</p>
+        <p>You can unshare at any time.</p>
+        <p>
+          <b>Once shared, this data is public on Nostr.</b>
+        </p>
+        <p>If you do not wish to share this data, click Cancel.</p>
+      </div>
+      <div class="content">
+        <label class="checkbox" for="sharewarn">
+          <input @change="${this.toggleShareWarn}" type="checkbox" />
+          Don't show this message again
+        </label>
+      </div>
+      <button @click="${this.onShare}" class="button is-primary">Share</button>
+      <button @click="${() => (this.shareWarn = false)}" class="button">
+        Cancel
+      </button>
+    </wr-modal>`;
+  }
+
   onPinOrWarn() {
     if (localStorage.getItem("nosharewarn") === "1") {
-      this.onPin();
+      this.onShare();
     } else {
       this.shareWarn = true;
     }
   }
 
-  async onPin() {
+  async onShare() {
     this.shareWarn = false;
-
     this.shareWait = true;
 
     try {
-      const { ipfsURL } = await this.ipfsAdd();
-
-      this.ipfsURL = ipfsURL;
-
-      this.onCopyGatewayLink();
+      const resp = await fetch(`${apiPrefix}/c/${this.item!.id}/nostr`, {
+        method: "POST",
+        body: JSON.stringify({
+          nostrPubKey: this.shareOpts?.nostrPubKey,
+        }),
+      });
+      if (!resp.ok) {
+        throw new Error("Share failed");
+      }
+      console.log("Shared to nostr");
     } catch (e) {
-      console.log("ipfs share failed");
-      this.dispatchEvent(
-        new CustomEvent("ipfs-share-failed", { bubbles: true, composed: true }),
-      );
+      console.log("Nostr share failed", e);
     }
 
     this.shareWait = false;
   }
 
-  async onUnpin() {
-    this.shareWait = true;
-    const { removed } = await this.ipfsRemove();
-
-    if (removed) {
-      this.ipfsURL = null;
-    } else {
-      this.dispatchEvent(
-        new CustomEvent("ipfs-share-failed", { bubbles: true, composed: true }),
-      );
-    }
-    this.shareWait = false;
-  }
-
-  ipfsAdd() {
-    this.dispatchEvent(
-      new CustomEvent("ipfs-share", { detail: { pending: true } }),
-    );
-
-    //let id = 0;
-    let pc: {
-      resolve: (
-        value:
-          | {
-              ipfsURL: string;
-            }
-          | PromiseLike<{
-              ipfsURL: string;
-            }>,
-      ) => void;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      reject: (reason?: any) => void;
-    };
-
-    const p = new Promise<{ ipfsURL: string }>(
-      (resolve, reject) => (pc = { resolve, reject }),
-    );
-
-    // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
-    const listener = (event) => {
-      const { data } = event;
-
-      if (!data || data.collId !== this.item?.id) {
-        return;
-      }
-
-      switch (data.type) {
-        case "ipfsProgress":
-          this.shareProgressSize = data.size;
-          this.shareProgressTotalSize = data.totalSize || this.item?.size;
-          break;
-
-        case "ipfsAdd":
-          this.shareProgressSize = 0;
-          this.shareProgressTotalSize = 0;
-          if (data.result) {
-            pc.resolve(data.result as { ipfsURL: string });
-          } else {
-            pc.reject();
-          }
-          this.dispatchEvent(
-            new CustomEvent("ipfs-share", { detail: { pending: false } }),
-          );
-
-          navigator.serviceWorker.removeEventListener("message", listener);
-          break;
-      }
-    };
-
-    navigator.serviceWorker.addEventListener("message", listener);
-
-    fetch(`${apiPrefix}/c/${this.item!.id}/ipfs`, {
-      method: "POST",
-      body: JSON.stringify({
-        ipfsDaemonUrl: this.ipfsOpts.daemonUrl,
-        gzip: false,
-        customSplits: true,
-      }),
-    }).then((res) => {
-      if (!res.ok) {
-        pc.reject();
-      }
-    });
-
-    return p;
-  }
-
-  async ipfsRemove() {
-    const resp = await fetch(`${apiPrefix}/c/${this.item!.id}/ipfs`, {
-      method: "DELETE",
-      body: JSON.stringify({
-        ipfsDaemonUrl: this.ipfsOpts.daemonUrl,
-      }),
-    });
-
-    return await resp.json();
-  }
-
-  onCopyRWPLink() {
-    const params = new URLSearchParams();
-    params.set("source", this.ipfsURL!);
-    const url = REPLAY_URL + params.toString();
-
-    this.showShareMenu = false;
-    navigator.clipboard.writeText(url);
-  }
-
-  onCopyGatewayLink() {
-    const hash = this.ipfsURL!.split("/")[2];
-    const url = this.ipfsOpts.gatewayUrl + hash + "/";
-
-    this.showShareMenu = false;
-    navigator.clipboard.writeText(url);
-  }
-
-  onCopyIPFSLink() {
-    const ipfsPath = this.ipfsURL!.slice(0, this.ipfsURL!.lastIndexOf("/") + 1);
-
-    this.showShareMenu = false;
-    navigator.clipboard.writeText(ipfsPath);
-  }
-
-  onUpload() {
-    const detail = { coll: this.item, isUploadNeeded: this.isUploadNeeded };
-    this.dispatchEvent(
-      new CustomEvent("do-upload", { bubbles: true, composed: true, detail }),
-    );
+  renderNostrSharing() {
+    return html`
+      <div class="is-flex is-flex-direction-column">
+        <button
+          class="button is-small ${this.shareWait ? "is-loading" : ""}"
+          @click="${this.onPinOrWarn}"
+        >
+          <span class="icon is-small">
+            <fa-icon .svg="${fasShare}"></fa-icon>
+          </span>
+          <span>Share</span>
+        </button>
+        <progress
+          value="${this.shareProgressSize}"
+          max="${this.shareProgressTotalSize}"
+          class="progress is-small ${this.shareProgressTotalSize
+            ? "mini"
+            : "is-hidden"}"
+        ></progress>
+      </div>
+    `;
   }
 
   async doDelete() {
-    if (this.item!.ipfsPins?.length) {
-      await this.ipfsRemove();
-    }
-
     const resp = await fetch(`${apiPrefix}/c/${this.item!.id}`, {
       method: "DELETE",
     });

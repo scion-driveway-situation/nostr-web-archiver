@@ -1,42 +1,27 @@
-import { html, css, wrapCss, IS_APP, apiPrefix } from "replaywebpage";
+import { html, css, wrapCss, apiPrefix } from "replaywebpage";
 
 // replaywebpage imports
 import { ReplayWebApp, Embed, Loader } from "replaywebpage";
 
 import { SWManager } from "replaywebpage";
 
-import fasHelp from "@fortawesome/fontawesome-free/svgs/solid/question-circle.svg";
 import fasPlus from "@fortawesome/fontawesome-free/svgs/solid/plus.svg";
 
 import fasUpload from "@fortawesome/fontawesome-free/svgs/solid/upload.svg";
 import fasCog from "@fortawesome/fontawesome-free/svgs/solid/cog.svg";
+import fasCheck from "@fortawesome/fontawesome-free/svgs/solid/check-circle.svg";
 
 import "./coll";
 import "./coll-info";
 import "./recordembed";
 import "./coll-index";
 
-import { BtrixClient } from "./upload";
-
 import wrRec from "../assets/icons/recLogo.svg";
-import awpLogo from "../assets/brand/archivewebpage-icon-color.svg";
-import awpBrandLockupColor from "../assets/brand/archivewebpage-lockup-color.svg";
 import prettyBytes from "pretty-bytes";
 
-import {
-  create as createAutoIpfs,
-  DaemonAPI,
-  Web3StorageAPI,
-  // @ts-expect-error - TS7016 - Could not find a declaration file for module 'auto-js-ipfs'. '/Users/emma/Work/Webrecorder/archiveweb.page/node_modules/auto-js-ipfs/index.js' implicitly has an 'any' type.
-} from "auto-js-ipfs";
 import { getLocalOption, setLocalOption } from "../localstorage";
-import { type BtrixOpts } from "../types";
 
 const VERSION = __AWP_VERSION__;
-
-const DEFAULT_GATEWAY_URL = "https://w3s.link/ipfs/";
-
-const DEFAULT_BTRIX_URL = "https://app.browsertrix.com";
 
 //============================================================================
 class ArchiveWebApp extends ReplayWebApp {
@@ -45,14 +30,7 @@ class ArchiveWebApp extends ReplayWebApp {
   autorun: boolean;
   settingsError: string;
   settingsTab: string;
-  ipfsOpts: {
-    daemonUrl: string;
-    message?: string;
-    useCustom: boolean;
-    autoDetect: boolean;
-    gatewayUrl: string;
-  };
-  btrixOpts: BtrixOpts | null;
+  nostrPubKey: string | null = null;
   loadedCollId?: string | null;
   showImport?: boolean;
 
@@ -62,8 +40,6 @@ class ArchiveWebApp extends ReplayWebApp {
   archiveScreenshots: boolean | null = null;
   archivePDF: boolean | null = null;
   disableMSE: boolean | null = null;
-
-  showIpfsShareFailed = false;
 
   showSettings = false;
 
@@ -79,29 +55,7 @@ class ArchiveWebApp extends ReplayWebApp {
 
     this.settingsTab = localStorage.getItem("settingsTab") || "prefs";
 
-    try {
-      const res = localStorage.getItem("ipfsOpts");
-      this.ipfsOpts = JSON.parse(res!);
-    } catch (e) {
-      // ignore empty
-    }
-
-    this.ipfsOpts ||= {
-      daemonUrl: "",
-      message: "",
-      useCustom: false,
-      autoDetect: false,
-      gatewayUrl: DEFAULT_GATEWAY_URL,
-    };
-
-    try {
-      const res = localStorage.getItem("btrixOpts");
-      // @ts-expect-error - TS2339 - Property 'btrixOpts' does not exist on type 'ArchiveWebApp'. | TS2345 - Argument of type 'string | null' is not assignable to parameter of type 'string'.
-      this.btrixOpts = JSON.parse(res);
-      this.doBtrixLogin();
-    } catch (e) {
-      this.btrixOpts = null;
-    }
+    this.nostrPubKey = localStorage.getItem("nostrPubKey");
 
     if (window.archivewebpage) {
       // @ts-expect-error - TS7006 - Parameter 'progress' implicitly has an 'any' type.
@@ -143,15 +97,6 @@ class ArchiveWebApp extends ReplayWebApp {
     }
 
     this.archivePDF = (await getLocalOption("archivePDF")) === "1";
-  }
-
-  async doBtrixLogin() {
-    try {
-      // @ts-expect-error - TS2531 - Object is possibly 'null'. | TS2345 - Argument of type 'BtrixOpts | null' is not assignable to parameter of type '{ url: any; username: any; password: any; orgName: any; }'.
-      this.btrixOpts.client = await BtrixClient.login(this.btrixOpts);
-    } catch (e) {
-      this.btrixOpts = null;
-    }
   }
 
   get appName() {
@@ -202,10 +147,6 @@ class ArchiveWebApp extends ReplayWebApp {
     } else {
       this.inited = true;
       this.sourceUrl = pageParams.get("source") || "";
-    }
-
-    if (!this.embed) {
-      this.checkIPFS();
     }
   }
 
@@ -494,6 +435,35 @@ class ArchiveWebApp extends ReplayWebApp {
                 </span>
                 <span class="is-hidden-mobile">Start Archiving</span>
               </button>
+              ${this.nostrPubKey
+                ? html`<button
+                    class="button is-small no-pad-mobile"
+                    title="Logged in to Nostr"
+                    disabled
+                  >
+                    <span class="icon">
+                      <fa-icon
+                        size="1.0em"
+                        aria-hidden="true"
+                        .svg="${fasCheck}"
+                      ></fa-icon>
+                    </span>
+                    <span class="is-hidden-mobile">Nostr Logged In</span>
+                  </button>`
+                : html`<button
+                    class="button is-small no-pad-mobile"
+                    title="Login to Nostr"
+                    @click="${this.onNostrLogin}"
+                  >
+                    <span class="icon">
+                      <fa-icon
+                        size="1.0em"
+                        aria-hidden="true"
+                        .svg="${fasCog}"
+                      ></fa-icon>
+                    </span>
+                    <span class="is-hidden-mobile">Login to Nostr</span>
+                  </button>`}
               <div class="rightbar">
                 <div class="infomsg is-hidden-mobile">
                   The Nostr Web Archiver Extension allows you to archive
@@ -514,11 +484,10 @@ class ArchiveWebApp extends ReplayWebApp {
       <wr-rec-coll-index
         dateName="Date Created"
         headerName="Archived Items"
-        .shareOpts=${{ ipfsOpts: this.ipfsOpts, btrixOpts: this.btrixOpts }}
+        .shareOpts=${{ nostrPubKey: this.nostrPubKey }}
         @show-start=${this.onShowStart}
         @show-import=${this.onShowImport}
         @colls-updated=${this.onCollsLoaded}
-        @ipfs-share-failed=${() => (this.showIpfsShareFailed = true)}
         @do-upload=${
           // @ts-expect-error - TS2339 - Property 'uploadCollOpts' does not exist on type 'ArchiveWebApp'.
           (e) => (this.uploadCollOpts = e.detail)
@@ -543,13 +512,7 @@ class ArchiveWebApp extends ReplayWebApp {
         ? this.renderDownloadModal()
         : ""
     }
-    ${this.showSettings ? this.renderSettingsModal() : ""}
-    ${this.showIpfsShareFailed ? this.renderIPFSShareFailedModal() : ""}
-    ${
-      // @ts-expect-error - TS2339 - Property 'uploadCollOpts' does not exist on type 'ArchiveWebApp'. | TS2339 - Property 'btrixOpts' does not exist on type 'ArchiveWebApp'.
-      this.uploadCollOpts && this.btrixOpts ? this.renderBtrixUploadModal() : ""
-    }
-    ${super.render()}`;
+    ${this.showSettings ? this.renderSettingsModal() : ""} ${super.render()}`;
   }
 
   renderColl() {
@@ -563,7 +526,6 @@ class ArchiveWebApp extends ReplayWebApp {
         // @ts-expect-error - TS2339 - Property 'embed' does not exist on type 'ArchiveWebApp'. | TS2551 - Property 'showDownloadProgress' does not exist on type 'ArchiveWebApp'. Did you mean 'onDownloadProgress'?
         this.embed || this.showDownloadProgress ? 0 : 10
       }
-      .shareOpts=${{ ipfsOpts: this.ipfsOpts, btrixOpts: this.btrixOpts }}
       .swName=${this.swName ?? null}
       .embed="${this.embed}"
       .sourceUrl="${this.sourceUrl}"
@@ -578,7 +540,6 @@ class ArchiveWebApp extends ReplayWebApp {
         // @ts-expect-error - TS2339 - Property 'uploadCollOpts' does not exist on type 'ArchiveWebApp'.
         (e) => (this.uploadCollOpts = e.detail)
       }
-      @about-show=${() => (this.showAbout = true)}
     ></wr-rec-coll>`;
   }
 
@@ -760,31 +721,6 @@ class ArchiveWebApp extends ReplayWebApp {
     </wr-modal>`;
   }
 
-  renderIPFSShareFailedModal() {
-    return html`<wr-modal
-      @modal-closed="${() => (this.showIpfsShareFailed = false)}"
-      title="IPFS Connection Failed"
-    >
-      <div>
-        <p>
-          Sorry, IPFS sharing / unsharing failed as IPFS could not be reached.
-        </p>
-        <p>(Check the IPFS settings and try again.)</p>
-      </div>
-    </wr-modal>`;
-  }
-
-  renderBtrixUploadModal() {
-    return html` <wr-btrix-upload
-      .btrixOpts=${this.btrixOpts}
-      .uploadColl=${
-        // @ts-expect-error - TS2339 - Property 'uploadCollOpts' does not exist on type 'ArchiveWebApp'.
-        this.uploadCollOpts
-      }
-    >
-    </wr-btrix-upload>`;
-  }
-
   renderDownloadModal() {
     const renderDLStatus = () => {
       // @ts-expect-error - TS2339 - Property 'download' does not exist on type 'ArchiveWebApp'.
@@ -942,16 +878,6 @@ class ArchiveWebApp extends ReplayWebApp {
                 >Archiving Settings</a
               >
             </li>
-            <li
-              class="${this.settingsTab === "browsertrix" ? "is-active" : ""}"
-            >
-              <a @click=${() => (this.settingsTab = "browsertrix")}
-                >Browsertrix</a
-              >
-            </li>
-            <li class="${this.settingsTab === "ipfs" ? "is-active" : ""}">
-              <a @click=${() => (this.settingsTab = "ipfs")}>IPFS</a>
-            </li>
           </ul>
         </div>
 
@@ -1064,116 +990,7 @@ class ArchiveWebApp extends ReplayWebApp {
                 </div>
               </fieldset>`
             : ``}
-          ${this.settingsTab === "ipfs"
-            ? html` <p class="is-size-6 mb-3">
-                  Configure settings for sharing archived items to IPFS.
-                </p>
-                <fieldset>
-                  <div class="field">
-                    <input
-                      name="ipfsAutoDetect"
-                      id="ipfsAutoDetect"
-                      class="checkbox is-small"
-                      type="checkbox"
-                      ?checked="${this.ipfsOpts.autoDetect}"
-                    /><span class="ml-1">Auto-Detect IPFS</span>
-                  </div>
-                  <div class="field has-addons">
-                    <p class="is-expanded">
-                      IPFS Daemon URL (leave blank to auto-detect IPFS):
-                      <input
-                        class="input is-small"
-                        type="url"
-                        name="ipfsDaemonUrl"
-                        id="ipfsDaemonUrl"
-                        value="${this.ipfsOpts.daemonUrl}"
-                        placeholder="Set IPFS Daemon URL or set blank to auto-detect IPFS"
-                      />
-                    </p>
-                  </div>
-                  <div class="field has-addons">
-                    <p class="is-expanded">
-                      IPFS Gateway URL:
-                      <input
-                        class="input is-small"
-                        type="url"
-                        name="ipfsGatewayUrl"
-                        id="ipfsGatewayUrl"
-                        value="${this.ipfsOpts.gatewayUrl}"
-                        placeholder="${DEFAULT_GATEWAY_URL}"
-                      />
-                    </p>
-                  </div>
-                </fieldset>`
-            : ""}
-          ${this.settingsTab === "browsertrix"
-            ? html`
-                <p class="is-size-6 mb-3">
-                  Configure your credentials to upload archived items to
-                  Browsertrix: Webrecorder's cloud-based crawling service.
-                </p>
-                <p class="is-size-7 p-4 has-background-info">
-                  Don't have a Browsertrix account?
-                  <a target="_blank" href="https://webrecorder.net/browsertrix/"
-                    >Sign up today!</a
-                  >
-                </p>
-                <fieldset>
-                  <div class="field has-addons">
-                    <p class="is-expanded">
-                      Browsertrix URL:
-                      <input
-                        class="input is-small"
-                        type="url"
-                        name="btrixUrl"
-                        id="btrixUrl"
-                        value="${this.btrixOpts?.url || DEFAULT_BTRIX_URL}"
-                        placeholder="${DEFAULT_BTRIX_URL}"
-                      />
-                    </p>
-                  </div>
-                  <div class="field has-addons">
-                    <p class="is-expanded">
-                      Username
-                      <input
-                        class="input is-small"
-                        type="text"
-                        name="btrixUsername"
-                        id="btrixUsername"
-                        value="${this.btrixOpts?.username || ""}"
-                        placeholder="Username"
-                      />
-                    </p>
-                  </div>
-                  <div class="field has-addons">
-                    <p class="is-expanded">
-                      Password
-                      <input
-                        class="input is-small"
-                        type="password"
-                        name="btrixPassword"
-                        id="btrixPassword"
-                        value="${this.btrixOpts?.password || ""}"
-                        placeholder="Password"
-                      />
-                    </p>
-                  </div>
-                  <div class="field has-addons">
-                    <p class="is-expanded">
-                      Organization Name or Slug (Optional)
-                      <input
-                        class="input is-small"
-                        type="text"
-                        name="btrixOrgName"
-                        id="btrixOrgName"
-                        value="${this.btrixOpts?.orgName || ""}"
-                        placeholder="my-org"
-                      />
-                    </p>
-                  </div>
-                </fieldset>
-              `
-            : ""}
+
           <div class="has-text-centered has-text-danger">
             ${this.settingsError}
           </div>
@@ -1358,67 +1175,6 @@ class ArchiveWebApp extends ReplayWebApp {
     event.preventDefault();
 
     // IPFS settings
-    const daemonUrlText = this.renderRoot.querySelector("#ipfsDaemonUrl");
-    const gatewayUrlText = this.renderRoot.querySelector("#ipfsGatewayUrl");
-    const autodetectCheck = this.renderRoot.querySelector("#ipfsAutoDetect");
-
-    if (daemonUrlText && gatewayUrlText) {
-      // @ts-expect-error - TS2339 - Property 'value' does not exist on type 'Element'.
-      const daemonUrl = daemonUrlText.value;
-      // @ts-expect-error - TS2339 - Property 'value' does not exist on type 'Element'.
-      const gatewayUrl = gatewayUrlText.value;
-      // @ts-expect-error - TS2339 - Property 'checked' does not exist on type 'Element'.
-      const autoDetect = autodetectCheck?.checked;
-
-      this.ipfsOpts = {
-        daemonUrl,
-        useCustom: !!daemonUrl,
-        gatewayUrl,
-        autoDetect,
-      };
-
-      await this.checkIPFS();
-
-      localStorage.setItem("ipfsOpts", JSON.stringify(this.ipfsOpts));
-    }
-
-    // Browsertrix Settings
-    const btrixUrl = this.renderRoot.querySelector("#btrixUrl");
-    const btrixUsername = this.renderRoot.querySelector("#btrixUsername");
-    const btrixPassword = this.renderRoot.querySelector("#btrixPassword");
-    const btrixOrgName = this.renderRoot.querySelector("#btrixOrgName");
-
-    if (btrixUrl && btrixUsername && btrixPassword) {
-      // @ts-expect-error - TS2339 - Property 'value' does not exist on type 'Element'.
-      const url = btrixUrl.value;
-      // @ts-expect-error - TS2339 - Property 'value' does not exist on type 'Element'.
-      const username = btrixUsername.value;
-      // @ts-expect-error - TS2339 - Property 'value' does not exist on type 'Element'.
-      const password = btrixPassword.value;
-      // @ts-expect-error - TS2339 - Property 'value' does not exist on type 'Element'.
-      const orgName = btrixOrgName?.value || "";
-
-      if (url && username && password) {
-        const btrixOpts = { url, username, password, orgName };
-
-        let client;
-
-        try {
-          client = await BtrixClient.login(btrixOpts);
-          this.settingsError = "";
-        } catch (e) {
-          this.settingsError =
-            "Unable to log in to Browsertrix. Check your credentials.";
-          return false;
-        }
-
-        localStorage.setItem("btrixOpts", JSON.stringify(btrixOpts));
-        this.btrixOpts = { ...btrixOpts, client };
-      } else {
-        this.btrixOpts = null;
-        localStorage.removeItem("btrixOpts");
-      }
-    }
 
     localStorage.setItem("settingsTab", this.settingsTab);
 
@@ -1442,39 +1198,13 @@ class ArchiveWebApp extends ReplayWebApp {
     this.showSettings = false;
   }
 
-  async checkIPFS() {
-    const ipfsOpts = this.ipfsOpts;
-
-    // use auto-js-ipfs to get possible local daemon url (eg. for Brave)
-    // if so, send it to the service worker
-    if (ipfsOpts.useCustom && ipfsOpts.daemonUrl) {
-      ipfsOpts.message = "IPFS Access -- Custom IPFS Daemon";
-      return;
-    }
-
-    if (!ipfsOpts.daemonUrl && ipfsOpts.autoDetect) {
-      const autoipfs = await createAutoIpfs({
-        web3StorageToken: __WEB3_STORAGE_TOKEN__,
-      });
-
-      if (autoipfs instanceof DaemonAPI) {
-        ipfsOpts.daemonUrl = autoipfs.url;
-      }
-
-      ipfsOpts.useCustom = false;
-
-      if (autoipfs instanceof Web3StorageAPI) {
-        ipfsOpts.message = "Sharing via remote web3.storage";
-      } else if (!ipfsOpts.daemonUrl) {
-        ipfsOpts.message = "IPFS Access Unknown - Sharing Not Available";
-      } else if (ipfsOpts.daemonUrl.startsWith("http://localhost:45")) {
-        ipfsOpts.message = "Sharing via Brave IPFS node";
-      } else if (ipfsOpts.daemonUrl.startsWith("http://localhost")) {
-        ipfsOpts.message = "Sharing via local IPFS node";
-      } else {
-        ipfsOpts.message = "";
-      }
-    }
+  async onNostrLogin() {
+    // TODO: Implement nostr login
+    // Use window.nostr.getPublicKey() if available
+    // Store the public key in this.nostrPubKey
+    // For now, just set a dummy key
+    this.nostrPubKey = "dummy_nostr_pubkey";
+    localStorage.setItem("nostrPubKey", this.nostrPubKey);
   }
 }
 
