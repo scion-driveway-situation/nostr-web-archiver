@@ -358,10 +358,6 @@ class RecPopup extends LitElement {
         font-size: 1.1em;
       }
 
-      .autopilot {
-        justify-content: center;
-      }
-
       .coll-select {
         align-items: center;
       }
@@ -420,13 +416,6 @@ class RecPopup extends LitElement {
         font-style: italic;
       }
 
-      .status-autopilot {
-        color: #3298dc;
-        max-width: 330px;
-        text-overflow: wrap;
-        word-break: break-all;
-      }
-
       .status-pending {
         color: #bb9f08;
         font-style: italic;
@@ -448,17 +437,6 @@ class RecPopup extends LitElement {
   }
 
   renderStatus() {
-    // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'RecPopup'.
-    if (this.behaviorState === BEHAVIOR_RUNNING) {
-      return html`<span class="status-autopilot"
-        >Auto Recording,
-        ${
-          // @ts-expect-error - TS2339 - Property 'behaviorMsg' does not exist on type 'RecPopup'.
-          this.behaviorMsg
-        }</span
-      >`;
-    }
-
     // @ts-expect-error - TS2339 - Property 'recording' does not exist on type 'RecPopup'.
     if (this.recording) {
       return html`<b
@@ -775,37 +753,8 @@ class RecPopup extends LitElement {
                 : ""
             }
           </div>
-          ${this.renderStartOpt()}
         </div>
 
-        ${
-          // @ts-expect-error - TS2339 - Property 'recording' does not exist on type 'RecPopup'.
-          this.recording
-            ? html`
-                <div class="view-row autopilot">
-                  <button
-                    @click="${this.onBehaviorToggle}"
-                    ?disabled="${
-                      // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'RecPopup'.
-                      this.behaviorState === BEHAVIOR_WAIT_LOAD ||
-                      // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'RecPopup'.
-                      this.behaviorState === BEHAVIOR_DONE ||
-                      // @ts-expect-error - TS2339 - Property 'waitingForStop' does not exist on type 'RecPopup'.
-                      this.waitingForStop
-                    }"
-                    class="button ${
-                      // @ts-expect-error - TS2339 - Property 'behaviorState' does not exist on type 'RecPopup'.
-                      this.behaviorState === BEHAVIOR_DONE
-                        ? "is-success"
-                        : "is-info"
-                    } is-small"
-                  >
-                    ${this.behaviorsButtonLabel}
-                  </button>
-                </div>
-              `
-            : ""
-        }
         ${
           // @ts-expect-error - TS2339 - Property 'status' does not exist on type 'RecPopup'. | TS2339 - Property 'status' does not exist on type 'RecPopup'.
           this.status?.sizeTotal
