@@ -160,24 +160,6 @@ class ArchiveWebApp extends ReplayWebApp {
         }
       }
     }
-
-    // For App: If no SW, register here
-    if (IS_APP && !regs.length) {
-      const qp = new URLSearchParams();
-      qp.set("injectScripts", "ruffle/ruffle.js");
-
-      this.swmanager = new SWManager({
-        name: this.swName + "?" + qp.toString(),
-        appName: this.appName,
-      });
-      this.swmanager
-        .register()
-        .catch(
-          () =>
-            (this.swErrorMsg =
-              this.swmanager?.renderErrorReport(this.mainLogo) || ""),
-        );
-    }
   }
 
   firstUpdated() {
@@ -625,13 +607,6 @@ class ArchiveWebApp extends ReplayWebApp {
             </button>
           </div>
         </div>
-        ${IS_APP
-          ? html` <label class="checkbox">
-              <input id="preview" type="checkbox" /><span
-                >&nbsp;Start in Preview Mode (without archiving.)</span
-              >
-            </label>`
-          : ""}
       </form>
     </wr-modal>`;
   }
