@@ -84,8 +84,6 @@ class RecPopup extends LitElement {
     this.behaviorState = BEHAVIOR_WAIT_LOAD;
     // @ts-expect-error - TS2339 - Property 'behaviorMsg' does not exist on type 'RecPopup'.
     this.behaviorMsg = "";
-    // @ts-expect-error - TS2339 - Property 'autorun' does not exist on type 'RecPopup'.
-    this.autorun = false;
   }
 
   static get properties() {
@@ -109,7 +107,6 @@ class RecPopup extends LitElement {
       behaviorState: { type: String },
       behaviorResults: { type: Object },
       behaviorMsg: { type: String },
-      autorun: { type: Boolean },
     };
   }
 
@@ -121,9 +118,6 @@ class RecPopup extends LitElement {
         this.collDrop = "";
       }
     });
-
-    // @ts-expect-error - TS2339 - Property 'autorun' does not exist on type 'RecPopup'.
-    this.autorun = (await getLocalOption("autorunBehaviors")) === "1";
 
     this.registerMessages();
   }
@@ -186,8 +180,6 @@ class RecPopup extends LitElement {
         this.behaviorMsg = message.behaviorData?.msg || "Starting...";
         // @ts-expect-error - TS2339 - Property 'behaviorResults' does not exist on type 'RecPopup'.
         this.behaviorResults = message.behaviorData?.state;
-        // @ts-expect-error - TS2339 - Property 'autorun' does not exist on type 'RecPopup'.
-        this.autorun = message.autorun;
         if (message.pageUrl) {
           // @ts-expect-error - TS2339 - Property 'pageUrl' does not exist on type 'RecPopup'.
           this.pageUrl = message.pageUrl;
@@ -504,7 +496,8 @@ class RecPopup extends LitElement {
         return html`
           <p class="is-size-7">
             This page is part of the extension. You can view existing archived
-            items from here. To start a new archiving session visit some page on the live internet.
+            items from here. To start a new archiving session visit some page on
+            the live internet.
           </p>
         `;
       }
@@ -725,8 +718,6 @@ class RecPopup extends LitElement {
       collId: this.collId,
       // @ts-expect-error - TS2339 - Property 'pageUrl' does not exist on type 'RecPopup'.
       url: this.pageUrl,
-      // @ts-expect-error - TS2339 - Property 'autorun' does not exist on type 'RecPopup'.
-      autorun: this.autorun,
     });
     // @ts-expect-error - TS2339 - Property 'waitingForStart' does not exist on type 'RecPopup'.
     this.waitingForStart = true;
@@ -740,14 +731,6 @@ class RecPopup extends LitElement {
     this.waitingForStart = false;
     // @ts-expect-error - TS2339 - Property 'waitingForStop' does not exist on type 'RecPopup'.
     this.waitingForStop = true;
-  }
-
-  // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
-  async onToggleAutoRun(event) {
-    // @ts-expect-error - TS2339 - Property 'autorun' does not exist on type 'RecPopup'.
-    this.autorun = event.currentTarget.checked;
-    // @ts-expect-error - TS2339 - Property 'autorun' does not exist on type 'RecPopup'.
-    await setLocalOption("autorunBehaviors", this.autorun ? "1" : "0");
   }
 
   onBehaviorToggle() {

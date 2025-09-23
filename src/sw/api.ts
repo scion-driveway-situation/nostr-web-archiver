@@ -1,7 +1,6 @@
 import { API, type SWCollections, tsToDate } from "@webrecorder/wabac/swlib";
 
 import { Downloader, type Metadata } from "./downloader";
-import { Signer } from "./keystore";
 import { RecProxy } from "./recproxy";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,17 +32,13 @@ class ExtAPI extends API {
       uploadDelete: ["c/:coll/upload", "DELETE"],
       recPending: "c/:coll/recPending",
       pageTitle: ["c/:coll/pageTitle", "POST"],
-      nostrShare: ["c/:coll/nostr", "POST"],
       publicKey: "publicKey",
     };
   }
 
   downloaderOpts() {
     const softwareString = this.softwareString;
-
-    const signer = new Signer(softwareString, { cacheSig: true });
-
-    return { softwareString, signer };
+    return { softwareString };
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -66,12 +61,6 @@ class ExtAPI extends API {
 
       case "pageTitle":
         return await this.updatePageTitle(params.coll, request);
-
-      case "publicKey":
-        return await this.getPublicKey();
-
-      case "nostrShare":
-        return await this.nostrShare(request, params.coll);
 
       default:
         return await super.handleApi(request, params, event);
@@ -302,23 +291,6 @@ class ExtAPI extends API {
     await coll.store.db.put("pages", page);
 
     return { added: true };
-  }
-
-  async getPublicKey() {
-    const { signer } = this.downloaderOpts();
-    const keys = await signer.loadKeys();
-    if (!keys?.public) {
-      return {};
-    } else {
-      return { publicKey: keys.public };
-    }
-  }
-
-  async nostrShare(request: Request, collId: string) {
-    // TODO: Implement nostr sharing
-    // Publish the collection to nostr
-    console.log("Nostr share for", collId);
-    return { shared: true };
   }
 }
 

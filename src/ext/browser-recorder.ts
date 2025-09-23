@@ -22,7 +22,6 @@ class BrowserRecorder extends Recorder {
       openUrl = null,
       port = null,
       openWinMap = null,
-      autorun = false,
     },
   ) {
     super();
@@ -37,8 +36,6 @@ class BrowserRecorder extends Recorder {
     this.tabId = debuggee.tabId;
     // @ts-expect-error - TS2339 - Property 'openWinMap' does not exist on type 'BrowserRecorder'.
     this.openWinMap = openWinMap;
-    // @ts-expect-error - TS2339 - Property 'autorun' does not exist on type 'BrowserRecorder'.
-    this.autorun = autorun;
     // @ts-expect-error - TS2339 - Property 'isAttached' does not exist on type 'BrowserRecorder'.
     this.isAttached = false;
 

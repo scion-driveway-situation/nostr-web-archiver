@@ -31,7 +31,6 @@ const VERSION = __AWP_VERSION__;
 class ArchiveWebApp extends ReplayWebApp {
   showCollDrop: boolean;
   colls: { id: string; title?: string; loadUrl?: string }[];
-  autorun: boolean;
   settingsError: string;
   settingsTab: string;
   loadedCollId?: string | null;
@@ -53,7 +52,6 @@ class ArchiveWebApp extends ReplayWebApp {
     this.navMenuShown = false;
     this.showCollDrop = false;
     this.colls = [];
-    this.autorun = false;
 
     this.settingsError = "";
 
@@ -78,8 +76,6 @@ class ArchiveWebApp extends ReplayWebApp {
   }
 
   async initOpts() {
-    this.autorun = (await getLocalOption("autorunBehaviors")) === "1";
-
     const archiveCookies = await getLocalOption("archiveCookies");
 
     // default to true if unset to match existing behavior
@@ -123,7 +119,6 @@ class ArchiveWebApp extends ReplayWebApp {
       selCollId: { type: String },
       selCollTitle: { type: String },
       recordUrl: { type: String },
-      autorun: { type: Boolean },
 
       showNew: { type: String },
       showImport: { type: Boolean },
@@ -389,21 +384,6 @@ class ArchiveWebApp extends ReplayWebApp {
         <div class="message is-small">
           <div class="message-body">
             <div class="buttons">
-              <!--
-              <button
-                class="button is-small no-pad-mobile"
-                title="New Archiving Session"
-                @click="${
-                  // @ts-expect-error - TS2339 - Property 'showNew' does not exist on type 'ArchiveWebApp'.
-                  () => (this.showNew = "show")
-                }"
-              >
-                <span class="icon">
-                  <fa-icon .svg=${fasPlus}></fa-icon>
-                </span>
-                <span class="is-hidden-mobile">New Archiving Session</span>
-              </button>
-              -->
               <button
                 class="button is-small no-pad-mobile"
                 title="Import File"
@@ -414,55 +394,6 @@ class ArchiveWebApp extends ReplayWebApp {
                 </span>
                 <span class="is-hidden-mobile">Import File</span>
               </button>
-              <button
-                class="button is-small no-pad-mobile"
-                title="Start Archiving"
-                ?disabled="${!this.colls}"
-                @click="${this.onShowStart}"
-              >
-                <span class="icon">
-                  <fa-icon
-                    size="1.0em"
-                    aria-hidden="true"
-                    .svg="${wrRec}"
-                  ></fa-icon>
-                </span>
-                <span class="is-hidden-mobile">Start Archiving</span>
-              </button>
-              ${this.nostrPubKey
-                ? html` <button
-                      class="button is-small no-pad-mobile"
-                      title="${this.nostrPubKey}"
-                      @click=${() =>
-                        window.open(
-                          `nostr:${nip19.npubEncode(this.nostrPubKey!)}`,
-                          "_blank",
-                        )}
-                    >
-                      <nostr-picture pubkey="${this.nostrPubKey}"></nostr-picture>
-                      <nostr-name pubkey="${this.nostrPubKey}"></nostr-name>
-                    </button>
-                    <button
-                      class="button is-small no-pad-mobile"
-                      title="Logout from Nostr"
-                      @click="${this.onNostrLogout}"
-                    >
-                      <span class="is-hidden-mobile">Logout</span>
-                    </button>`
-                : html`<button
-                    class="button is-small no-pad-mobile"
-                    title="Login to Nostr"
-                    @click="${this.onNostrLogin}"
-                  >
-                    <span class="icon">
-                      <fa-icon
-                        size="1.0em"
-                        aria-hidden="true"
-                        .svg="${fasCog}"
-                      ></fa-icon>
-                    </span>
-                    <span class="is-hidden-mobile">Login to Nostr</span>
-                  </button>`}
               <div class="rightbar">
                 <button
                   class="button is-small"
@@ -470,6 +401,43 @@ class ArchiveWebApp extends ReplayWebApp {
                 >
                   <fa-icon .svg=${fasCog}></fa-icon>
                 </button>
+
+                ${this.nostrPubKey
+                  ? html` <button
+                        class="button is-small no-pad-mobile"
+                        title="${this.nostrPubKey}"
+                        @click=${() =>
+                          window.open(
+                            `nostr:${nip19.npubEncode(this.nostrPubKey!)}`,
+                            "_blank",
+                          )}
+                      >
+                        <nostr-picture
+                          pubkey="${this.nostrPubKey}"
+                        ></nostr-picture>
+                        <nostr-name pubkey="${this.nostrPubKey}"></nostr-name>
+                      </button>
+                      <button
+                        class="button is-small no-pad-mobile"
+                        title="Logout from Nostr"
+                        @click="${this.onNostrLogout}"
+                      >
+                        <span class="is-hidden-mobile">Logout</span>
+                      </button>`
+                  : html`<button
+                      class="button is-small no-pad-mobile"
+                      title="Login to Nostr"
+                      @click="${this.onNostrLogin}"
+                    >
+                      <span class="icon">
+                        <fa-icon
+                          size="1.0em"
+                          aria-hidden="true"
+                          .svg="${fasCog}"
+                        ></fa-icon>
+                      </span>
+                      <span class="is-hidden-mobile">Login to Nostr</span>
+                    </button> `}
               </div>
             </div>
           </div>
@@ -480,7 +448,6 @@ class ArchiveWebApp extends ReplayWebApp {
         dateName="Date Created"
         headerName="Archived Items"
         .shareOpts=${{ nostrPubKey: this.nostrPubKey }}
-        @show-start=${this.onShowStart}
         @show-import=${this.onShowImport}
         @colls-updated=${this.onCollsLoaded}
         @do-upload=${
@@ -560,108 +527,6 @@ class ArchiveWebApp extends ReplayWebApp {
         </div>
       </div>
     `;
-  }
-
-  renderStartModal() {
-    return html` <wr-modal
-      @modal-closed="${
-        // @ts-expect-error - TS2551 - Property 'showStartRecord' does not exist on type 'ArchiveWebApp'. Did you mean 'onStartRecord'?
-        () => (this.showStartRecord = false)
-      }"
-      title="Start Archiving"
-    >
-      ${this.renderCollList("Save To:")}
-      <div class="field">
-        <label class="checkbox is-size-7">
-          <input
-            type="checkbox"
-            ?checked="${this.autorun}"
-            @change="${
-              // @ts-expect-error - TS7006 - Parameter 'e' implicitly has an 'any' type.
-              (e) => (this.autorun = e.currentTarget.checked)
-            }"
-          />
-          Start With Autopilot
-        </label>
-      </div>
-
-      <form
-        class="is-flex is-flex-direction-column"
-        @submit="${this.onStartRecord}"
-      >
-        <div class="field has-addons">
-          <p class="control is-expanded">
-            <input
-              class="input"
-              type="url"
-              required
-              name="url"
-              id="url"
-              value="${
-                // @ts-expect-error - TS2339 - Property 'recordUrl' does not exist on type 'ArchiveWebApp'.
-                this.recordUrl
-              }"
-              placeholder="Enter a URL to Start Archiving"
-            />
-          </p>
-          <div class="control">
-            <button
-              type="submit"
-              class="button is-hidden-mobile is-outlined is-link"
-            >
-              <span class="icon">
-                <fa-icon
-                  size="1.0em"
-                  aria-hidden="true"
-                  .svg="${wrRec}"
-                ></fa-icon>
-              </span>
-              <span>Go!</span>
-            </button>
-          </div>
-        </div>
-      </form>
-    </wr-modal>`;
-  }
-
-  renderNewCollModal() {
-    return html` <wr-modal
-      @modal-closed="${
-        // @ts-expect-error - TS2339 - Property 'showNew' does not exist on type 'ArchiveWebApp'.
-        () => (this.showNew = null)
-      }"
-      title="New Archiving Session"
-    >
-      <form @submit="${this.onNewColl}" class="create-new">
-        <div class="field has-addons">
-          <p class="control is-expanded">
-            <input
-              type="text"
-              id="new-title"
-              name="new-title"
-              class="input"
-              required
-              placeholder="Give this archiving session a name"
-            />
-          </p>
-          <div class="control">
-            <button
-              type="submit"
-              class="button is-hidden-mobile is-primary ${
-                // @ts-expect-error - TS2339 - Property 'showNew' does not exist on type 'ArchiveWebApp'.
-                this.showNew === "loading" ? "is-loading " : ""
-              }"
-              ?disabled="${
-                // @ts-expect-error - TS2339 - Property 'showNew' does not exist on type 'ArchiveWebApp'.
-                this.showNew === "loading"
-              }"
-            >
-              Create
-            </button>
-          </div>
-        </div>
-      </form>
-    </wr-modal>`;
   }
 
   renderImportModal() {
@@ -999,97 +864,7 @@ class ArchiveWebApp extends ReplayWebApp {
     `;
   }
 
-  // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
-  async onNewColl(event) {
-    // @ts-expect-error - TS2339 - Property 'showNew' does not exist on type 'ArchiveWebApp'.
-    this.showNew = "loading";
-    event.preventDefault();
-    // @ts-expect-error - TS2339 - Property 'renderRoot' does not exist on type 'ArchiveWebApp'.
-    const title = this.renderRoot.querySelector("#new-title").value;
-
-    const method = "POST";
-    const body = JSON.stringify({ metadata: { title } });
-    const resp = await fetch(`${apiPrefix}/c/create`, { method, body });
-    await resp.json();
-
-    const index = this.renderRoot.querySelector("wr-rec-coll-index")!;
-    if (index) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (index as any).loadItems();
-    }
-    // @ts-expect-error - TS2339 - Property 'showNew' does not exist on type 'ArchiveWebApp'.
-    this.showNew = null;
-  }
-
-  // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
-  onSelectColl(event) {
-    //this.selCollId = event.currentTarget.getAttribute("data-id");
-    //this.selCollTitle = event.currentTarget.getAttribute("data-title");
-    //this.showCollDrop = false;
-    // @ts-expect-error - TS2339 - Property 'selCollId' does not exist on type 'ArchiveWebApp'.
-    this.selCollId = event.currentTarget.value;
-  }
-
-  async setDefaultColl() {
-    // @ts-expect-error - TS2339 - Property 'selCollId' does not exist on type 'ArchiveWebApp'.
-    if (!this.selCollId) {
-      // @ts-expect-error - TS2339 - Property 'selCollId' does not exist on type 'ArchiveWebApp'.
-      this.selCollId = await getLocalOption("defaultCollId");
-    }
-    // @ts-expect-error - TS2339 - Property 'selCollId' does not exist on type 'ArchiveWebApp'. | TS2339 - Property 'colls' does not exist on type 'ArchiveWebApp'. | TS2339 - Property 'colls' does not exist on type 'ArchiveWebApp'.
-    if (!this.selCollId && this.colls?.length) {
-      // @ts-expect-error - TS2339 - Property 'selCollId' does not exist on type 'ArchiveWebApp'. | TS2339 - Property 'colls' does not exist on type 'ArchiveWebApp'.
-      this.selCollId = this.colls[0].id;
-    }
-    // copy from localStorage to chrome.storage
-    if (
-      // @ts-expect-error - TS2339 - Property 'chrome' does not exist on type 'Window & typeof globalThis'.
-      self.chrome?.storage?.local &&
-      self.localStorage
-    ) {
-      await setLocalOption(
-        "index:sortKey",
-        localStorage.getItem("index:sortKey"),
-      );
-      await setLocalOption(
-        "index:sortDesc",
-        localStorage.getItem("index:sortDesc"),
-      );
-    }
-  }
-
-  // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
-  _setCurrColl(event) {
-    if (!(event instanceof CustomEvent)) {
-      this.setDefaultColl();
-      return;
-    }
-    const { detail } = event;
-    // @ts-expect-error - TS2339 - Property 'selCollId' does not exist on type 'ArchiveWebApp'.
-    this.selCollId = detail.coll;
-    //this.selCollTitle = event.detail.title;
-    if (!this.colls?.length) {
-      this.colls = [
-        {
-          id: detail.coll,
-          title: detail.title,
-        },
-      ];
-    }
-  }
-
-  // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
-  onShowStart(event) {
-    this._setCurrColl(event);
-    // @ts-expect-error - TS2339 - Property 'recordUrl' does not exist on type 'ArchiveWebApp'.
-    this.recordUrl = event.detail.url || "https://example.com/";
-    // @ts-expect-error - TS2551 - Property 'showStartRecord' does not exist on type 'ArchiveWebApp'. Did you mean 'onStartRecord'?
-    this.showStartRecord = true;
-  }
-
-  // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
-  onShowImport(event) {
-    this._setCurrColl(event);
+  onShowImport() {
     this.showImport = true;
     // @ts-expect-error - TS2339 - Property 'isImportExisting' does not exist on type 'ArchiveWebApp'.
     this.isImportExisting = true;
@@ -1098,8 +873,6 @@ class ArchiveWebApp extends ReplayWebApp {
   // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
   onCollsLoaded(event) {
     this.colls = event.detail.colls;
-    //this.selCollId = this.colls && this.colls.length ? this.colls[0].id: null;
-    this.setDefaultColl();
   }
 
   // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
@@ -1114,13 +887,11 @@ class ArchiveWebApp extends ReplayWebApp {
 
     // @ts-expect-error - TS2551 - Property 'showStartRecord' does not exist on type 'ArchiveWebApp'. Did you mean 'onStartRecord'?
     this.showStartRecord = false;
-    const autorun = this.autorun;
 
     // @ts-expect-error - TS2339 - Property 'selCollId' does not exist on type 'ArchiveWebApp'.
     const collId = this.selCollId;
 
     await setLocalOption("defaultCollId", collId);
-    await setLocalOption("autorunBehaviors", autorun ? "1" : "0");
 
     // @ts-expect-error - TS2339 - Property 'chrome' does not exist on type 'Window & typeof globalThis'. | TS2339 - Property 'chrome' does not exist on type 'Window & typeof globalThis'.
     if (self.chrome?.runtime) {
@@ -1128,11 +899,10 @@ class ArchiveWebApp extends ReplayWebApp {
         msg: "startNew",
         url,
         collId,
-        autorun,
       });
     } else if (window.archivewebpage?.record) {
       const startRec = !isPreview;
-      window.archivewebpage.record({ url, collId, startRec, autorun });
+      window.archivewebpage.record({ url, collId, startRec });
     }
     return false;
   }
@@ -1159,7 +929,7 @@ class ArchiveWebApp extends ReplayWebApp {
   }
 
   // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
-  async onSaveSettings(event) {
+  onSaveSettings(event) {
     event.preventDefault();
 
     localStorage.setItem("settingsTab", this.settingsTab);
@@ -1198,7 +968,7 @@ class ArchiveWebApp extends ReplayWebApp {
     }
   }
 
-  async onNostrLogout() {
+  onNostrLogout() {
     this.nostrPubKey = null;
     localStorage.removeItem("nostrPubKey");
     this.requestUpdate();

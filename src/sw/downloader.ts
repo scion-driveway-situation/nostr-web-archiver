@@ -18,7 +18,6 @@ import {
   type ResourceEntry,
   type ExtraOpts,
 } from "@webrecorder/wabac/swlib";
-import { type DataSignature, type Signer } from "./keystore";
 import { type ExtPageEntry } from "./recproxy";
 
 export type SizeCallback = (size: number) => void;
@@ -44,7 +43,6 @@ export type DownloaderOpts = {
   format: string;
   filename?: string;
   pageList?: string[];
-  signer?: Signer;
   softwareString?: string;
   gzip?: boolean;
   uuidNamespace?: string;
@@ -223,8 +221,6 @@ class Downloader {
 
   filename: string;
 
-  signer: Signer | null;
-
   offset = 0;
   firstResources: ResourceEntry[] = [];
   textResources: DLResourceEntry[] = [];
@@ -250,7 +246,6 @@ class Downloader {
     format = "wacz",
     filename,
     pageList,
-    signer,
     softwareString,
     gzip = true,
     uuidNamespace,
@@ -298,8 +293,6 @@ class Downloader {
       filename = "webarchive";
     }
     this.filename = filename;
-
-    this.signer = signer || null;
   }
 
   async download(sizeCallback: SizeCallback | null = null) {
@@ -724,20 +717,7 @@ class Downloader {
       hash,
     };
 
-    if (this.signer) {
-      try {
-        data.signedData = await this.signer.sign(hash, this.createdDate);
-
-        this.signer.close();
-        this.signer = null;
-      } catch (e) {
-        // failed to sign
-        console.log(e);
-      }
-    }
-
     const res = JSON.stringify(data, null, 2);
-
     yield res;
   }
 

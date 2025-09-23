@@ -4,11 +4,7 @@ import { CollectionLoader } from "@webrecorder/wabac/swlib";
 
 import { listAllMsg } from "../utils";
 
-import {
-  getLocalOption,
-  removeLocalOption,
-  setLocalOption,
-} from "../localstorage";
+import { getLocalOption, removeLocalOption } from "../localstorage";
 
 // ===========================================================================
 self.recorders = {};
@@ -18,10 +14,6 @@ self.newRecId = null;
 let newRecUrl = null;
 // @ts-expect-error - TS7034 - Variable 'newRecCollId' implicitly has type 'any' in some locations where its type cannot be determined.
 let newRecCollId = null;
-
-// @ts-expect-error - TS7034 - Variable 'defaultCollId' implicitly has type 'any' in some locations where its type cannot be determined.
-let defaultCollId = null;
-let autorun = false;
 
 const openWinMap = new Map();
 
@@ -135,7 +127,7 @@ chrome.tabs.onCreated.addListener((tab) => {
     start = true;
     openUrl = newRecUrl;
     // @ts-expect-error - TS7005 - Variable 'newRecCollId' implicitly has an 'any' type. | TS7005 - Variable 'defaultCollId' implicitly has an 'any' type.
-    collId = newRecCollId || defaultCollId;
+    collId = newRecCollId;
     newRecUrl = null;
     newRecCollId = null;
   } else if (
@@ -160,7 +152,7 @@ chrome.tabs.onCreated.addListener((tab) => {
     }
     startRecorder(
       tab.id,
-      { waitForTabUpdate, collId, openUrl, autorun },
+      { waitForTabUpdate, collId, openUrl },
       // @ts-expect-error - TS2554 - Expected 2 arguments, but got 3.
       openUrl,
     );
@@ -199,7 +191,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
       return;
     }
     // @ts-expect-error - TS2554 - Expected 2 arguments, but got 3.
-    startRecorder(tabId, { collId, autorun }, changeInfo.url);
+    startRecorder(tabId, { collId }, changeInfo.url);
   }
 });
 
@@ -238,8 +230,6 @@ async function startRecorder(tabId, opts) {
     opts.collLoader = collLoader;
     opts.openWinMap = openWinMap;
     self.recorders[tabId] = new BrowserRecorder({ tabId }, opts);
-  } else {
-    self.recorders[tabId].setAutoRunBehavior(opts.autorun);
   }
 
   let err = null;
@@ -307,8 +297,6 @@ chrome.runtime.onMessage.addListener(
       case "startNew":
         newRecUrl = message.url;
         newRecCollId = message.collId;
-        autorun = message.autorun;
-        defaultCollId = await getLocalOption("defaultCollId");
         chrome.tabs.create({ url: "about:blank" });
         break;
 
