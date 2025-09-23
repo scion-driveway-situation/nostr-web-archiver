@@ -18,4 +18,7 @@ declare const pdfjsLib: TODOFixMe;
 interface Window {
   // eslint-disable-next-line @typescript-eslint/consistent-type-imports
   archivewebpage?: import("./electron/electron-rec-preload").GlobalAPI;
+  nostr?: {
+    getPublicKey(): Promise<string>;
+  };
 }

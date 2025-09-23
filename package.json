@@ -10,6 +10,9 @@
   "author": "fiatjaf",
   "license": "AGPL-3.0-or-later",
   "dependencies": {
+    "@nostr/gadgets": "npm:@jsr/nostr__gadgets@0.0.39",
+    "@nostr/tools": "npm:@jsr/nostr__tools@2.17.0",
+    "nostr-web-components": "^0.0.15",
     "@fortawesome/fontawesome-free": "^5.13.0",
     "@webrecorder/wabac": "^2.24.0",
     "btoa": "^1.2.1",

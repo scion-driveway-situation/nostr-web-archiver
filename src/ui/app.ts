@@ -1,15 +1,10 @@
 import { html, css, wrapCss, apiPrefix } from "replaywebpage";
-
-// replaywebpage imports
 import { ReplayWebApp, Embed, Loader } from "replaywebpage";
-
-import { SWManager } from "replaywebpage";
 
 import fasPlus from "@fortawesome/fontawesome-free/svgs/solid/plus.svg";
 
 import fasUpload from "@fortawesome/fontawesome-free/svgs/solid/upload.svg";
 import fasCog from "@fortawesome/fontawesome-free/svgs/solid/cog.svg";
-import fasCheck from "@fortawesome/fontawesome-free/svgs/solid/check-circle.svg";
 
 import "./coll";
 import "./coll-info";
@@ -19,9 +14,14 @@ import "./coll-index";
 import wrRec from "../assets/icons/recLogo.svg";
 import prettyBytes from "pretty-bytes";
 
+import "nostr-web-components/nostr-name";
+import { nip19 } from "@nostr/tools";
+
 import { getLocalOption, setLocalOption } from "../localstorage";
 
 const VERSION = __AWP_VERSION__;
+
+(window as typeof window & {wnjParams: {startHidden: boolean, compactMode: boolean}}).wnjParams = { startHidden: true, compactMode: true }
 
 //============================================================================
 class ArchiveWebApp extends ReplayWebApp {
@@ -30,7 +30,6 @@ class ArchiveWebApp extends ReplayWebApp {
   autorun: boolean;
   settingsError: string;
   settingsTab: string;
-  nostrPubKey: string | null = null;
   loadedCollId?: string | null;
   showImport?: boolean;
 
@@ -42,6 +41,7 @@ class ArchiveWebApp extends ReplayWebApp {
   disableMSE: boolean | null = null;
 
   showSettings = false;
+  nostrPubKey: string | null = null;
 
   constructor() {
     super();
@@ -54,8 +54,14 @@ class ArchiveWebApp extends ReplayWebApp {
     this.settingsError = "";
 
     this.settingsTab = localStorage.getItem("settingsTab") || "prefs";
-
     this.nostrPubKey = localStorage.getItem("nostrPubKey");
+    if (this.nostrPubKey) {
+      window.nostr?.getPublicKey().then((pk) => {
+        if (this.nostrPubKey !== pk) {
+          this.nostrPubKey = null;
+        }
+      });
+    }
 
     if (window.archivewebpage) {
       // @ts-expect-error - TS7006 - Parameter 'progress' implicitly has an 'any' type.
@@ -418,20 +424,22 @@ class ArchiveWebApp extends ReplayWebApp {
                 <span class="is-hidden-mobile">Start Archiving</span>
               </button>
               ${this.nostrPubKey
-                ? html`<button
-                    class="button is-small no-pad-mobile"
-                    title="Logged in to Nostr"
-                    disabled
-                  >
-                    <span class="icon">
-                      <fa-icon
-                        size="1.0em"
-                        aria-hidden="true"
-                        .svg="${fasCheck}"
-                      ></fa-icon>
-                    </span>
-                    <span class="is-hidden-mobile">Nostr Logged In</span>
-                  </button>`
+                ? html`<nostr-name
+                      pubkey="${this.nostrPubKey}"
+                      @click="${() =>
+                        window.open(
+                          `https://njump.me/${nip19.npubEncode(this.nostrPubKey!)}`,
+                          "_blank",
+                        )}"
+                      style="cursor: pointer; margin-right: 0.5em;"
+                    ></nostr-name>
+                    <button
+                      class="button is-small no-pad-mobile"
+                      title="Logout from Nostr"
+                      @click="${this.onNostrLogout}"
+                    >
+                      <span class="is-hidden-mobile">Logout</span>
+                    </button>`
                 : html`<button
                     class="button is-small no-pad-mobile"
                     title="Login to Nostr"
@@ -1149,8 +1157,6 @@ class ArchiveWebApp extends ReplayWebApp {
   async onSaveSettings(event) {
     event.preventDefault();
 
-    // IPFS settings
-
     localStorage.setItem("settingsTab", this.settingsTab);
 
     this.showSettings = false;
@@ -1174,12 +1180,23 @@ class ArchiveWebApp extends ReplayWebApp {
   }
 
   async onNostrLogin() {
-    // TODO: Implement nostr login
-    // Use window.nostr.getPublicKey() if available
-    // Store the public key in this.nostrPubKey
-    // For now, just set a dummy key
-    this.nostrPubKey = "dummy_nostr_pubkey";
-    localStorage.setItem("nostrPubKey", this.nostrPubKey);
+    if (window.nostr) {
+      try {
+        this.nostrPubKey = await window.nostr.getPublicKey();
+        localStorage.setItem("nostrPubKey", this.nostrPubKey);
+        this.requestUpdate();
+      } catch (e) {
+        console.error("Failed to get Nostr public key:", e);
+      }
+    } else {
+      console.error("Nostr extension not found");
+    }
+  }
+
+  async onNostrLogout() {
+    this.nostrPubKey = null;
+    localStorage.removeItem("nostrPubKey");
+    this.requestUpdate()
   }
 }
 
