@@ -78,9 +78,12 @@ function popupHandler(port) {
         break;
 
       case "startRecording": {
-        const { collId, autorun } = message;
+        const title = new URL(message.url).host;
+
+        const { name } = await collLoader.initNewColl({ title });
+        const collId = name;
         // @ts-expect-error - TS2554 - Expected 2 arguments, but got 3.
-        startRecorder(tabId, { collId, port, autorun }, message.url);
+        startRecorder(tabId, { collId, port }, message.url);
         break;
       }
 
@@ -93,14 +96,6 @@ function popupHandler(port) {
         // @ts-expect-error - TS7005 - Variable 'tabId' implicitly has an 'any' type.
         toggleBehaviors(tabId);
         break;
-
-      case "newColl": {
-        const { name } = await collLoader.initNewColl({ title: message.title });
-        defaultCollId = name;
-        port.postMessage(await listAllMsg(collLoader, { defaultCollId }));
-        await setLocalOption("defaultCollId", defaultCollId);
-        break;
-      }
     }
   });
 

@@ -485,13 +485,13 @@ class RecPopup extends LitElement {
             >
           </p>
           <p>
-            If the error persists, check the
+            If the error persists, complain to
             <a
-              href="https://github.com/yourusername/nostr-web-archiver/issues"
+              href="nostr:npub180cvv07tjdrrgpa0j7j7tmnyl2yr6yr7l8j4s3evf6u64th6gkwsyjh6w6"
               target="_blank"
-              >Common Errors and Issues</a
+              >fiatjaf</a
             >
-            page in the guide for known issues and possible solutions.
+            on Nostr.
           </p>
         </div>
       `;
@@ -504,9 +504,7 @@ class RecPopup extends LitElement {
         return html`
           <p class="is-size-7">
             This page is part of the extension. You can view existing archived
-            items from here. To start a new archiving session, click the
-            <wr-icon .src="${wrRec}"></wr-icon> Start Archiving button and enter
-            a new URL.
+            items from here. To start a new archiving session visit some page on the live internet.
           </p>
         `;
       }
@@ -522,171 +520,11 @@ class RecPopup extends LitElement {
     return html`<i>${this.notRecordingMessage}</i>`;
   }
 
-  renderCollDropdown() {
-    return html`
-      <div class="coll-select">
-        <div class="is-size-7">
-          ${
-            // @ts-expect-error - TS2339 - Property 'recording' does not exist on type 'RecPopup'.
-            this.recording ? "Currently archiving" : "Save"
-          }
-          to:&nbsp;
-        </div>
-        <div
-          class="dropdown ${
-            // @ts-expect-error - TS2339 - Property 'collDrop' does not exist on type 'RecPopup'.
-            this.collDrop === "show" ? "is-active" : ""
-          }"
-        >
-          <div class="dropdown-trigger">
-            <button
-              @click="${this.onShowDrop}"
-              class="coll button is-small"
-              aria-haspopup="true"
-              aria-controls="dropdown-menu"
-              ?disabled="${
-                // @ts-expect-error - TS2339 - Property 'recording' does not exist on type 'RecPopup'.
-                this.recording
-              }"
-            >
-              <span
-                >${
-                  // @ts-expect-error - TS2339 - Property 'collTitle' does not exist on type 'RecPopup'.
-                  this.collTitle
-                }</span
-              >
-              <span class="icon is-small">
-                <wr-icon .src="${fasCaretDown}"></wr-icon>
-              </span>
-            </button>
-          </div>
-          ${
-            // @ts-expect-error - TS2339 - Property 'recording' does not exist on type 'RecPopup'.
-            !this.recording
-              ? html` <div class="dropdown-menu" id="dropdown-menu" role="menu">
-                  <div class="dropdown-content">
-                    ${
-                      // @ts-expect-error - TS2339 - Property 'allowCreate' does not exist on type 'RecPopup'.
-                      this.allowCreate
-                        ? html` <a
-                              @click="${
-                                // @ts-expect-error - TS2339 - Property 'collDrop' does not exist on type 'RecPopup'.
-                                () => (this.collDrop = "create")
-                              }"
-                              class="dropdown-item"
-                            >
-                              <span class="icon is-small">
-                                <wr-icon .src="${fasPlus}"></wr-icon> </span
-                              >New Archiving Session
-                            </a>
-                            <hr class="dropdown-divider" />`
-                        : ""
-                    }
-                    ${
-                      // @ts-expect-error - TS2339 - Property 'collections' does not exist on type 'RecPopup'.
-                      this.collections.map(
-                        // @ts-expect-error - TS7006 - Parameter 'coll' implicitly has an 'any' type.
-                        (coll) => html`
-                          <a
-                            @click=${this.onSelectColl}
-                            data-title="${coll.title}"
-                            data-id="${coll.id}"
-                            class="dropdown-item"
-                            >${coll.title}</a
-                          >
-                        `,
-                      )
-                    }
-                  </div>
-                </div>`
-              : html``
-          }
-        </div>
-      </div>
-    `;
-  }
-
-  renderStartOpt() {
-    // @ts-expect-error - TS2339 - Property 'canRecord' does not exist on type 'RecPopup'. | TS2339 - Property 'recording' does not exist on type 'RecPopup'.
-    if (!this.canRecord || this.recording) {
-      return "";
-    }
-
-    return html`
-      <div class="field">
-        <label class="checkbox is-size-7">
-          <input
-            type="checkbox"
-            ?disabled="${
-              // @ts-expect-error - TS2339 - Property 'recording' does not exist on type 'RecPopup'.
-              this.recording
-            }"
-            ?checked="${
-              // @ts-expect-error - TS2339 - Property 'autorun' does not exist on type 'RecPopup'.
-              this.autorun
-            }"
-            @change="${this.onToggleAutoRun}"
-          />
-          Start With Autopilot
-        </label>
-      </div>
-    `;
-  }
-
-  renderCollCreate() {
-    // @ts-expect-error - TS2339 - Property 'collDrop' does not exist on type 'RecPopup'.
-    if (this.collDrop !== "create") {
-      return "";
-    }
-
-    return html`
-      <div class="view-row is-marginless" style="background-color: #ddddff">
-        <form @submit="${this.onNewColl}">
-          <div class="flex-form">
-            <label for="new-name" class="is-size-7 is-italic"
-              >New Archiving Session:</label
-            >
-            <div class="control">
-              <input
-                class="input is-small"
-                id="new-name"
-                type="text"
-                required
-                placeholder="Enter Archiving Session Name"
-              />
-            </div>
-            <button class="button is-small is-outlined" type="submit">
-              <wr-icon .src=${fasCheck}></wr-icon>
-            </button>
-            <button
-              @click="${() =>
-                // @ts-expect-error - TS2339 - Property 'collDrop' does not exist on type 'RecPopup'.
-                (this.collDrop = "")}"
-              class="button is-small is-outlined"
-              type="button"
-            >
-              <wr-icon .src=${fasX}></wr-icon>
-            </button>
-          </div>
-        </form>
-      </div>
-    `;
-  }
-
   render() {
     return html`
       <div class="container">
         <div class="status-row">
           <p class="rec-state">${this.renderStatus()}</p>
-          <a
-            target="_blank"
-            href="https://github.com/yourusername/nostr-web-archiver#readme"
-            class="smallest button is-small is-inverted"
-          >
-            <span class="icon is-small">
-              <wr-icon size="1.0em" title="Guide" .src="${fasQ}"></wr-icon>
-            </span>
-          </a>
           <a
             target="_blank"
             href="${this.getHomePage()}"
@@ -702,42 +540,6 @@ class RecPopup extends LitElement {
           </a>
         </div>
         <div class="view-row">
-          ${
-            // @ts-expect-error - TS2339 - Property 'canRecord' does not exist on type 'RecPopup'.
-            this.canRecord
-              ? html`
-                  ${this.renderCollDropdown()}
-                  <button
-                    autofocus
-                    ?disabled=${this.actionButtonDisabled}
-                    @click="${
-                      // @ts-expect-error - TS2339 - Property 'recording' does not exist on type 'RecPopup'.
-                      !this.recording ? this.onStart : this.onStop
-                    }"
-                    class="button"
-                  >
-                    <span class="icon">
-                      ${
-                        // @ts-expect-error - TS2339 - Property 'recording' does not exist on type 'RecPopup'.
-                        !this.recording
-                          ? html` <wr-icon .src=${wrRec}></wr-icon>`
-                          : html` <wr-icon .src=${fasBox}></wr-icon>`
-                      }
-                    </span>
-                    <span
-                      >${
-                        // @ts-expect-error - TS2339 - Property 'recording' does not exist on type 'RecPopup'.
-
-                        !this.recording ? "Start Archiving" : "Stop Archiving"
-                      }</span
-                    >
-                  </button>
-                `
-              : ""
-          }
-        </div>
-        ${this.renderCollCreate()}
-        <div class="view-row is-marginless">
           <div>
             ${
               // @ts-expect-error - TS2339 - Property 'canRecord' does not exist on type 'RecPopup'.
@@ -750,6 +552,40 @@ class RecPopup extends LitElement {
                       >View Archived Pages</a
                     >
                   </p>`
+                : ""
+            }
+          </div>
+          <div>
+            ${
+              // @ts-expect-error - TS2339 - Property 'canRecord' does not exist on type 'RecPopup'.
+              this.canRecord
+                ? html`
+                    <button
+                      autofocus
+                      ?disabled=${this.actionButtonDisabled}
+                      @click="${
+                        // @ts-expect-error - TS2339 - Property 'recording' does not exist on type 'RecPopup'.
+                        !this.recording ? this.onStart : this.onStop
+                      }"
+                      class="button"
+                    >
+                      <span class="icon">
+                        ${
+                          // @ts-expect-error - TS2339 - Property 'recording' does not exist on type 'RecPopup'.
+                          !this.recording
+                            ? html` <wr-icon .src=${wrRec}></wr-icon>`
+                            : html` <wr-icon .src=${fasBox}></wr-icon>`
+                        }
+                      </span>
+                      <span
+                        >${
+                          // @ts-expect-error - TS2339 - Property 'recording' does not exist on type 'RecPopup'.
+
+                          !this.recording ? "Start Archiving" : "Stop Archiving"
+                        }</span
+                      >
+                    </button>
+                  `
                 : ""
             }
           </div>
@@ -914,47 +750,8 @@ class RecPopup extends LitElement {
     await setLocalOption("autorunBehaviors", this.autorun ? "1" : "0");
   }
 
-  // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
-  async onSelectColl(event) {
-    // @ts-expect-error - TS2339 - Property 'collId' does not exist on type 'RecPopup'.
-    this.collId = event.currentTarget.getAttribute("data-id");
-    // @ts-expect-error - TS2339 - Property 'collTitle' does not exist on type 'RecPopup'.
-    this.collTitle = event.currentTarget.getAttribute("data-title");
-    // @ts-expect-error - TS2339 - Property 'collDrop' does not exist on type 'RecPopup'.
-    this.collDrop = "";
-
-    // @ts-expect-error - TS2339 - Property 'tabId' does not exist on type 'RecPopup'. | TS2339 - Property 'collId' does not exist on type 'RecPopup'.
-    await setLocalOption(`${this.tabId}-collId`, this.collId);
-    // @ts-expect-error - TS2339 - Property 'collId' does not exist on type 'RecPopup'.
-    await setLocalOption("defaultCollId", this.collId);
-  }
-
   onBehaviorToggle() {
     this.sendMessage({ type: "toggleBehaviors" });
-  }
-
-  // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
-  onShowDrop(event) {
-    // @ts-expect-error - TS2339 - Property 'collDrop' does not exist on type 'RecPopup'.
-    this.collDrop = "show";
-    event.stopPropagation();
-    event.preventDefault();
-  }
-
-  onNewColl() {
-    // @ts-expect-error - TS2531 - Object is possibly 'null'. | TS2339 - Property 'value' does not exist on type 'Element'.
-    const title = this.renderRoot.querySelector("#new-name").value;
-
-    this.sendMessage({
-      // @ts-expect-error - TS2339 - Property 'tabId' does not exist on type 'RecPopup'.
-      tabId: this.tabId,
-      type: "newColl",
-      title,
-    });
-    // @ts-expect-error - TS2339 - Property 'tabId' does not exist on type 'RecPopup'.
-    removeLocalOption(`${this.tabId}-collId`);
-    // @ts-expect-error - TS2339 - Property 'collDrop' does not exist on type 'RecPopup'.
-    this.collDrop = "";
   }
 }
 

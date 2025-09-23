@@ -21,7 +21,11 @@ import { getLocalOption, setLocalOption } from "../localstorage";
 
 const VERSION = __AWP_VERSION__;
 
-(window as typeof window & {wnjParams: {startHidden: boolean, compactMode: boolean}}).wnjParams = { startHidden: true, compactMode: true }
+(
+  window as typeof window & {
+    wnjParams: { startHidden: boolean; compactMode: boolean };
+  }
+).wnjParams = { startHidden: true, compactMode: true };
 
 //============================================================================
 class ArchiveWebApp extends ReplayWebApp {
@@ -385,6 +389,7 @@ class ArchiveWebApp extends ReplayWebApp {
         <div class="message is-small">
           <div class="message-body">
             <div class="buttons">
+              <!--
               <button
                 class="button is-small no-pad-mobile"
                 title="New Archiving Session"
@@ -398,6 +403,7 @@ class ArchiveWebApp extends ReplayWebApp {
                 </span>
                 <span class="is-hidden-mobile">New Archiving Session</span>
               </button>
+              -->
               <button
                 class="button is-small no-pad-mobile"
                 title="Import File"
@@ -424,15 +430,18 @@ class ArchiveWebApp extends ReplayWebApp {
                 <span class="is-hidden-mobile">Start Archiving</span>
               </button>
               ${this.nostrPubKey
-                ? html`<nostr-name
-                      pubkey="${this.nostrPubKey}"
-                      @click="${() =>
+                ? html` <button
+                      class="button is-small no-pad-mobile"
+                      title="${this.nostrPubKey}"
+                      @click=${() =>
                         window.open(
-                          `https://njump.me/${nip19.npubEncode(this.nostrPubKey!)}`,
+                          `nostr:${nip19.npubEncode(this.nostrPubKey!)}`,
                           "_blank",
-                        )}"
-                      style="cursor: pointer; margin-right: 0.5em;"
-                    ></nostr-name>
+                        )}
+                    >
+                      <nostr-picture pubkey="${this.nostrPubKey}"></nostr-picture>
+                      <nostr-name pubkey="${this.nostrPubKey}"></nostr-name>
+                    </button>
                     <button
                       class="button is-small no-pad-mobile"
                       title="Logout from Nostr"
@@ -455,10 +464,6 @@ class ArchiveWebApp extends ReplayWebApp {
                     <span class="is-hidden-mobile">Login to Nostr</span>
                   </button>`}
               <div class="rightbar">
-                <div class="infomsg is-hidden-mobile">
-                  The Nostr Web Archiver Extension allows you to archive
-                  webpages directly in your browser!
-                </div>
                 <button
                   class="button is-small"
                   @click="${() => (this.showSettings = true)}"
@@ -482,7 +487,7 @@ class ArchiveWebApp extends ReplayWebApp {
           // @ts-expect-error - TS2339 - Property 'uploadCollOpts' does not exist on type 'ArchiveWebApp'.
           (e) => (this.uploadCollOpts = e.detail)
         }
-        style="overflow: visible"
+        style="overflow: visible, background-color: red"
       >
       </wr-rec-coll-index>
     `;
@@ -1196,7 +1201,7 @@ class ArchiveWebApp extends ReplayWebApp {
   async onNostrLogout() {
     this.nostrPubKey = null;
     localStorage.removeItem("nostrPubKey");
-    this.requestUpdate()
+    this.requestUpdate();
   }
 }
 

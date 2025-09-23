@@ -194,7 +194,7 @@ class WrRecCollInfo extends ItemInfo {
         ${hasNostr
           ? html`
               <div class="column">
-                <p class="minihead">Share (via Nostr)</p>
+                <p class="minihead">Publish</p>
                 <div class="button-row is-flex">
                   ${hasNostr ? this.renderNostrSharing() : ""}
                 </div>
