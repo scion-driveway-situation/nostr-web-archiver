@@ -23,13 +23,12 @@ const VERSION = __AWP_VERSION__;
 
 (
   window as typeof window & {
-    wnjParams: { startHidden: boolean; compactMode: boolean };
+    wnjParams: { position: string, startHidden: boolean; compactMode: boolean };
   }
-).wnjParams = { startHidden: true, compactMode: true };
+).wnjParams = { position: 'bottom', startHidden: true, compactMode: true };
 
 //============================================================================
 class ArchiveWebApp extends ReplayWebApp {
-  showCollDrop: boolean;
   colls: { id: string; title?: string; loadUrl?: string }[];
   settingsError: string;
   settingsTab: string;
@@ -50,7 +49,6 @@ class ArchiveWebApp extends ReplayWebApp {
     super();
 
     this.navMenuShown = false;
-    this.showCollDrop = false;
     this.colls = [];
 
     this.settingsError = "";
@@ -114,7 +112,6 @@ class ArchiveWebApp extends ReplayWebApp {
       ...ReplayWebApp.properties,
 
       showStartRecord: { type: Boolean },
-      showCollDrop: { type: Boolean },
       colls: { type: Array },
       selCollId: { type: String },
       selCollTitle: { type: String },
@@ -122,23 +119,17 @@ class ArchiveWebApp extends ReplayWebApp {
 
       showNew: { type: String },
       showImport: { type: Boolean },
-      isImportExisting: { type: Boolean },
 
       loadedCollId: { type: String },
 
       showDownloadProgress: { type: Boolean },
       download: { type: Object },
 
-      ipfsOpts: { type: Object },
-      btrixOpts: { type: Object },
-
       uploadCollOpts: { type: Object },
 
       showSettings: { type: Boolean },
       settingsTab: { type: String },
       settingsError: { type: String },
-
-      showIpfsShareFailed: { type: Boolean },
     };
   }
 
@@ -214,12 +205,6 @@ class ArchiveWebApp extends ReplayWebApp {
     this.showImport = false;
     this.sourceUrl = event.detail.sourceUrl;
     this.loadInfo = event.detail;
-
-    // @ts-expect-error - TS2339 - Property 'isImportExisting' does not exist on type 'ArchiveWebApp'. | TS2339 - Property 'selCollId' does not exist on type 'ArchiveWebApp'.
-    if (this.isImportExisting && this.selCollId) {
-      // @ts-expect-error - TS2339 - Property 'loadInfo' does not exist on type 'ArchiveWebApp'. | TS2339 - Property 'selCollId' does not exist on type 'ArchiveWebApp'.
-      this.loadInfo.importCollId = this.selCollId;
-    }
   }
 
   // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
@@ -448,7 +433,6 @@ class ArchiveWebApp extends ReplayWebApp {
         dateName="Date Created"
         headerName="Archived Items"
         .shareOpts=${{ nostrPubKey: this.nostrPubKey }}
-        @show-import=${this.onShowImport}
         @colls-updated=${this.onCollsLoaded}
         @do-upload=${
           // @ts-expect-error - TS2339 - Property 'uploadCollOpts' does not exist on type 'ArchiveWebApp'.
@@ -496,8 +480,6 @@ class ArchiveWebApp extends ReplayWebApp {
       @replay-favicons=${this.onFavIcons}
       @update-title=${this.onTitle}
       @coll-loaded=${this.onCollLoaded}
-      @show-start=${this.onShowStart}
-      @show-import=${this.onShowImport}
       @do-upload=${
         // @ts-expect-error - TS2339 - Property 'uploadCollOpts' does not exist on type 'ArchiveWebApp'.
         (e) => (this.uploadCollOpts = e.detail)
@@ -542,35 +524,6 @@ class ArchiveWebApp extends ReplayWebApp {
         @load-start=${this.onStartLoad}
       >
       </wr-chooser>
-      <div class="is-flex is-flex-wrap-wrap is-align-items-baseline my-2">
-        <div class="control">
-          <label class="checkbox">
-            <input
-              type="checkbox"
-              name="add-existing"
-              .checked="${
-                // @ts-expect-error - TS2339 - Property 'isImportExisting' does not exist on type 'ArchiveWebApp'.
-                this.isImportExisting
-              }"
-              @change="${
-                // @ts-expect-error - TS7006 - Parameter 'e' implicitly has an 'any' type.
-                (e) =>
-                  // @ts-expect-error - TS2339 - Property 'isImportExisting' does not exist on type 'ArchiveWebApp'.
-                  (this.isImportExisting = e.currentTarget.checked)
-              }"
-            />
-            Add to an existing archived
-            item${
-              // @ts-expect-error - TS2339 - Property 'isImportExisting' does not exist on type 'ArchiveWebApp'.
-              this.isImportExisting ? ":" : ""
-            }
-          </label>
-        </div>
-        ${
-          // @ts-expect-error - TS2339 - Property 'isImportExisting' does not exist on type 'ArchiveWebApp'.
-          this.isImportExisting ? this.renderCollList() : ""
-        }
-      </div>
     </wr-modal>`;
   }
 
@@ -862,12 +815,6 @@ class ArchiveWebApp extends ReplayWebApp {
         </form>
       </wr-modal>
     `;
-  }
-
-  onShowImport() {
-    this.showImport = true;
-    // @ts-expect-error - TS2339 - Property 'isImportExisting' does not exist on type 'ArchiveWebApp'.
-    this.isImportExisting = true;
   }
 
   // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.

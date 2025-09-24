@@ -1,11 +1,11 @@
 import { html, css, wrapCss, apiPrefix } from "replaywebpage";
-
+import {pool} from '@nostr/gadgets/global';
+import {loadRelayList} from '@nostr/gadgets/lists';
 import prettyBytes from "pretty-bytes";
 
 import fasDownload from "@fortawesome/fontawesome-free/svgs/solid/download.svg";
 import fasUpload from "@fortawesome/fontawesome-free/svgs/solid/upload.svg";
 import fasCopy from "@fortawesome/fontawesome-free/svgs/regular/copy.svg";
-import fasShare from "@fortawesome/fontawesome-free/svgs/solid/share.svg";
 
 import { ItemInfo } from "replaywebpage";
 import wrRec from "../assets/icons/recLogo.svg";
@@ -15,9 +15,6 @@ import { type WrRecItem } from "../types";
 class WrRecCollInfo extends ItemInfo {
   shareWait = false;
   showShareMenu = false;
-  shareWarn = false;
-  shareProgressSize = 0;
-  shareProgressTotalSize = 0;
 
   items?: WrRecItem[];
   item: WrRecItem | null = null;
@@ -30,10 +27,6 @@ class WrRecCollInfo extends ItemInfo {
       detailed: { type: Boolean },
       shareWait: { type: Boolean },
       showShareMenu: { type: Boolean },
-      shareWarn: { type: Boolean },
-      shareProgressSize: { type: Number },
-      shareProgressTotalSize: { type: Number },
-
       isUploadNeeded: { type: Boolean },
 
       shareOpts: { type: Object },
@@ -132,7 +125,6 @@ class WrRecCollInfo extends ItemInfo {
   render() {
     const coll = this.item;
     const detailed = this.detailed;
-
     const hasNostr = !!this.shareOpts?.nostrPubKey;
 
     return html`
@@ -170,37 +162,20 @@ class WrRecCollInfo extends ItemInfo {
                 <fa-icon aria-hidden="true" .svg="${fasDownload}"></fa-icon>
               </span>
             </a>
+          </div>
+          <div class="is-flex is-flex-direction-column">
             <button
-              @click="${this.onShowImport}"
-              class="button is-small"
-              title="Import File"
+              class="button is-small ${this.shareWait ? "is-loading" : ""}"
+              @click="${this.onShare}"
             >
-              <span class="icon">
-                <fa-icon aria-hidden="true" .svg="${fasUpload}"></fa-icon>
+              <span class="icon is-small">
+                <fa-icon .svg="${fasUpload}"></fa-icon>
               </span>
-            </button>
-            <button
-              @click="${this.onShowStart}"
-              class="button is-small"
-              title="Start Archiving"
-            >
-              <span class="icon">
-                <fa-icon aria-hidden="true" .svg="${wrRec}"></fa-icon>
-              </span>
+              <span>Publish</span>
             </button>
           </div>
         </div>
 
-        ${hasNostr
-          ? html`
-              <div class="column">
-                <p class="minihead">Publish</p>
-                <div class="button-row is-flex">
-                  ${hasNostr ? this.renderNostrSharing() : ""}
-                </div>
-              </div>
-            `
-          : ""}
         ${coll?.loadUrl
           ? html` <div class="column is-3">
               <p class="minihead">Imported From</p>
@@ -219,18 +194,6 @@ class WrRecCollInfo extends ItemInfo {
     `;
   }
 
-  onShowImport() {
-    const coll = this.item?.id;
-    const title = this.item?.title;
-    this.dispatchEvent(
-      new CustomEvent("show-import", {
-        bubbles: true,
-        composed: true,
-        detail: { coll, title },
-      }),
-    );
-  }
-
   // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
   onShowShareMenu(event) {
     event.preventDefault();
@@ -238,70 +201,13 @@ class WrRecCollInfo extends ItemInfo {
     this.showShareMenu = !this.showShareMenu;
   }
 
-  onShowStart() {
-    const coll = this.item?.id;
-    const title = this.item?.title;
-    this.dispatchEvent(
-      new CustomEvent("show-start", {
-        bubbles: true,
-        composed: true,
-        detail: { coll, title },
-      }),
-    );
-  }
-
-  // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
-  toggleShareWarn(event) {
-    localStorage.setItem(
-      "nosharewarn",
-      event.currentTarget.checked ? "1" : "0",
-    );
-  }
-
-  renderShareWarn() {
-    return html` <wr-modal
-      bgClass="has-background-warning"
-      @modal-closed="${() => (this.shareWarn = false)}"
-      title="Share to Nostr?"
-    >
-      <div class="content is-size-7">
-        <p>
-          Do you want to share all the content in "<i>${this.item?.title}</i>"
-          via Nostr?
-        </p>
-        <p>Your archiving session will be published as a Nostr event.</p>
-        <p>You can unshare at any time.</p>
-        <p>
-          <b>Once shared, this data is public on Nostr.</b>
-        </p>
-        <p>If you do not wish to share this data, click Cancel.</p>
-      </div>
-      <div class="content">
-        <label class="checkbox" for="sharewarn">
-          <input @change="${this.toggleShareWarn}" type="checkbox" />
-          Don't show this message again
-        </label>
-      </div>
-      <button @click="${this.onShare}" class="button is-primary">Share</button>
-      <button @click="${() => (this.shareWarn = false)}" class="button">
-        Cancel
-      </button>
-    </wr-modal>`;
-  }
-
-  onPinOrWarn() {
-    if (localStorage.getItem("nosharewarn") === "1") {
-      this.onShare();
-    } else {
-      this.shareWarn = true;
-    }
-  }
-
   async onShare() {
-    this.shareWarn = false;
     this.shareWait = true;
 
     try {
+      const rl = loadRelayList()
+      pool.publish
+
       const resp = await fetch(`${apiPrefix}/c/${this.item!.id}/nostr`, {
         method: "POST",
         body: JSON.stringify({
@@ -317,29 +223,6 @@ class WrRecCollInfo extends ItemInfo {
     }
 
     this.shareWait = false;
-  }
-
-  renderNostrSharing() {
-    return html`
-      <div class="is-flex is-flex-direction-column">
-        <button
-          class="button is-small ${this.shareWait ? "is-loading" : ""}"
-          @click="${this.onPinOrWarn}"
-        >
-          <span class="icon is-small">
-            <fa-icon .svg="${fasShare}"></fa-icon>
-          </span>
-          <span>Share</span>
-        </button>
-        <progress
-          value="${this.shareProgressSize}"
-          max="${this.shareProgressTotalSize}"
-          class="progress is-small ${this.shareProgressTotalSize
-            ? "mini"
-            : "is-hidden"}"
-        ></progress>
-      </div>
-    `;
   }
 
   async doDelete() {

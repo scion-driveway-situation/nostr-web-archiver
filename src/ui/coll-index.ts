@@ -11,7 +11,6 @@ import type { PropertyValues } from "lit";
 export class WrRecCollIndex extends ItemIndex {
   @property({ type: Object })
   deleteConfirm: WrRecItem | null = null;
-  ipfsSharePending = 0;
 
   private _poll?: number | NodeJS.Timer;
 
@@ -23,13 +22,9 @@ export class WrRecCollIndex extends ItemIndex {
   get sortKeys() {
     return [
       { key: "title", name: "Title" },
-
       { key: "ctime", name: this.dateName },
-
       { key: "mtime", name: "Date Modified" },
-
       { key: "size", name: "Total Size" },
-
       { key: "loadUrl", name: "Source" },
     ];
   }
@@ -38,9 +33,7 @@ export class WrRecCollIndex extends ItemIndex {
     this.loadItems();
 
     this._poll = setInterval(() => {
-      if (!this.ipfsSharePending) {
-        this.loadItems();
-      }
+      // this.loadItems();
     }, 10000);
   }
 
@@ -62,7 +55,6 @@ export class WrRecCollIndex extends ItemIndex {
       data-coll="${item.id!}"
       .item=${item}
       .shareOpts=${this.shareOpts}
-      @ipfs-share="${this.onIpfsShare}"
     >
     </wr-rec-coll-info>`;
   }
@@ -92,15 +84,6 @@ export class WrRecCollIndex extends ItemIndex {
         Cancel
       </button>
     </wr-modal>`;
-  }
-
-  // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
-  onIpfsShare(event) {
-    if (event.detail.pending) {
-      this.ipfsSharePending++;
-    } else {
-      this.ipfsSharePending--;
-    }
   }
 
   // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
@@ -137,8 +120,7 @@ export class WrRecCollIndex extends ItemIndex {
   }
 
   renderEmpty() {
-    return html`No archived items. Click "New Archiving Session" above to begin
-    archiving pages!`;
+    return html`No archived items.`;
   }
 }
 
