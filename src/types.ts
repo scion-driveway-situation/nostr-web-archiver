@@ -1,12 +1,13 @@
+import { NostrEvent } from "@nostr/tools/core";
 import { type ItemType } from "replaywebpage";
 
 type Identity<T extends object> = { [k in keyof T]: T[k] };
 
 export type WrRecItem = Identity<
   ItemType & {
-    uploadTime?: number;
     mtime: number;
+    ctime: number;
     sourceUrl?: string;
-    uploadId: string;
+    published?: NostrEvent;
   }
 >;

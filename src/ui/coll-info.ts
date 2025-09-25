@@ -1,30 +1,38 @@
 import { html, css, wrapCss, apiPrefix } from "replaywebpage";
+import { property } from "lit/decorators.js";
 import { pool } from "@nostr/gadgets/global";
 import { loadRelayList } from "@nostr/gadgets/lists";
 import prettyBytes from "pretty-bytes";
 
 import fasDownload from "@fortawesome/fontawesome-free/svgs/solid/download.svg";
 import fasUpload from "@fortawesome/fontawesome-free/svgs/solid/upload.svg";
-import fasCopy from "@fortawesome/fontawesome-free/svgs/regular/copy.svg";
 
 import { ItemInfo } from "replaywebpage";
 import wrRec from "../assets/icons/recLogo.svg";
 import { type WrRecItem } from "../types";
+import type { NostrEvent } from "@nostr/tools/core";
+import { neventEncode } from "@nostr/tools/nip19";
 
 //============================================================================
 class WrRecCollInfo extends ItemInfo {
-  shareWait = false;
+  publishWait = false;
 
   items?: WrRecItem[];
   item: WrRecItem | null = null;
-  shareOpts: TODOFixMe;
+
+  @property({ type: String })
+  nostrPubKey: string | null = null;
+
+  @property({ type: Object })
+  published: NostrEvent | null = null;
 
   static get properties() {
     return {
       item: { type: Object },
       detailed: { type: Boolean },
-      shareWait: { type: Boolean },
-      shareOpts: { type: Object },
+      publishWait: { type: Boolean },
+      nostrPubKey: { type: String },
+      published: { type: Object },
     };
   }
 
@@ -85,59 +93,40 @@ class WrRecCollInfo extends ItemInfo {
     `;
   }
 
-  // @ts-expect-error - TS7006 - Parameter 'changedProps' implicitly has an 'any' type.
-  updated(changedProps) {
-    if (changedProps.has("shareOpts") && this.shareOpts) {
-      // shareOpts updated
-    }
-
-    if (changedProps.has("coll") && this.item) {
-      // Fix for loading single collection from previous versions
-      if (
-        this.item.id === "main.archive" &&
-        this.item.sourceUrl !== "local://main.archive"
-      ) {
-        this.item = { ...this.item, sourceUrl: "local://main.archive" };
-      }
-    }
-  }
-
   render() {
     const coll = this.item;
     const detailed = this.detailed;
-    const hasNostr = !!this.shareOpts?.nostrPubKey;
 
     return html`
       <div class="columns is-vcentered">
-        <div class="column is-2">
+        <div class="column is-5">
           <p class="minihead">Name</p>
           <span class="subtitle has-text-weight-bold">
-            ${
-              detailed || coll?.sourceUrl == null
-                ? html` ${coll?.title} `
-                : html` <a href="?source=${encodeURIComponent(coll.sourceUrl)}"
-                    >${coll?.title}</a
-                  >`
-            }
+            ${detailed || coll?.sourceUrl == null
+              ? html` ${coll?.title} `
+              : html` <a href="?source=${encodeURIComponent(coll.sourceUrl)}"
+                  >${coll?.title}</a
+                >`}
           </span>
         </div>
 
-        <div class="column is-2">
-          <p class="minihead">Date Created</p>
-          ${coll?.ctime ? new Date(coll.ctime).toLocaleString() : ""}
+        <div class="column is-narrow">
+          <p class="minihead">Archived At</p>
+          <span class="is-size-7"
+            >${coll?.ctime ? new Date(coll.ctime).toLocaleString() : ""}</span
+          >
         </div>
-        <div class="column is-1">
+        <div class="column is-narrow">
           <p class="minihead">Total Size</p>
-          ${prettyBytes(Number(coll?.size || 0))}
+          <span class="is-size-7">${prettyBytes(Number(coll?.size || 0))}</span>
         </div>
 
-        <div class="column is-2">
+        <div class="column is-narrow">
           <p class="minihead">Actions</p>
           <div class="button-row is-flex">
             <a
-              href="${apiPrefix}/c/${
-                this.item?.id
-              }/dl?format=wacz&amp;pages=all"
+              href="${apiPrefix}/c/${this.item
+                ?.id}/dl?format=wacz&amp;pages=all"
               class="button is-small"
               title="Download WACZ"
             >
@@ -145,49 +134,46 @@ class WrRecCollInfo extends ItemInfo {
                 <fa-icon aria-hidden="true" .svg="${fasDownload}"></fa-icon>
               </span>
             </a>
-              ${
-                hasNostr
-                  ? html`
-                      <button
-                        class="button is-small ${this.shareWait
-                          ? "is-loading"
-                          : ""}"
-                        @click="${this.onShare}"
-                      >
-                        <span class="icon is-small">
-                          <fa-icon .svg="${fasUpload}"></fa-icon>
-                        </span>
-                        <span>Publish</span>
-                      </button>
-                    `
-                  : html``
-              }
-            </div>
+            ${this.nostrPubKey && !this.published
+              ? html`
+                  <button
+                    class="button is-small ${this.publishWait
+                      ? "is-loading"
+                      : ""}"
+                    @click="${this.onPublish}"
+                  >
+                    <span class="icon is-small">
+                      <fa-icon .svg="${fasUpload}"></fa-icon>
+                    </span>
+                    <span>Publish</span>
+                  </button>
+                `
+              : html``}
           </div>
         </div>
-
-        ${
-          coll?.loadUrl
-            ? html` <div class="column is-3">
-                <p class="minihead">Imported From</p>
-                ${coll.loadUrl}
+        <div class="column is-3">
+          ${this.published
+            ? html`<p class="minihead">Published</p>
                 <a
-                  @click="${
-                    // @ts-expect-error - TS7006 - Parameter 'e' implicitly has an 'any' type.
-                    (e) => this.onCopy(e, coll.loadUrl)
-                  }"
-                  class="copy"
-                  ><fa-icon .svg="${fasCopy}"></fa-icon
-                ></a>
-              </div>`
-            : ""
-        }
+                  class="is-size-7"
+                  target="_blank"
+                  style="white-space: pre-wrap; word-wrap: break-word; word-break: break-all;"
+                  href="https://websitestr.netlify.app/${neventEncode({
+                    id: this.published.id,
+                    author: this.published.pubkey,
+                  })}"
+                  >${new Date(
+                    this.published.created_at * 1000,
+                  ).toLocaleString()}</a
+                >`
+            : html``}
+        </div>
       </div>
     `;
   }
 
-  async onShare() {
-    this.shareWait = true;
+  async onPublish() {
+    this.publishWait = true;
 
     try {
       // first call the backend (service worker) to get the blossom auth event
@@ -200,16 +186,17 @@ class WrRecCollInfo extends ItemInfo {
       }).then((r) => r.json());
 
       // get this relay list as we'll use it
-      const rl = await loadRelayList(this.shareOpts.nostrPubKey);
+      const rl = await loadRelayList(this.nostrPubKey!);
 
       // gather the blossom server URLs here
       const events = await pool.querySync(
         rl.items.filter((r) => r.write).map((r) => r.url),
         {
           kinds: [10063],
-          authors: [this.shareOpts!.nostrPubKey],
+          authors: [this.nostrPubKey!],
           limit: 1,
         },
+        { label: "my-blossom" },
       );
       if (!events?.length) {
         throw new Error("no blossom servers configured");
@@ -253,7 +240,7 @@ class WrRecCollInfo extends ItemInfo {
       console.log("nostr share failed", e);
     }
 
-    this.shareWait = false;
+    this.publishWait = false;
   }
 
   async doDelete() {

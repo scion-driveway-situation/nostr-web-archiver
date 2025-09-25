@@ -1,40 +1,33 @@
-import { ItemIndex, html } from "replaywebpage";
+import type { PropertyValues } from "lit";
+import type { NostrEvent } from "@nostr/tools/core";
+import { ItemIndex, apiPrefix, html } from "replaywebpage";
 import { property } from "lit/decorators.js";
 
 import prettyBytes from "pretty-bytes";
 import { type WrRecCollInfo } from "./coll-info";
 import { type WrRecItem } from "../types";
-
-import type { PropertyValues } from "lit";
+import { loadRelayList } from "@nostr/gadgets/lists";
+import { pool } from "@nostr/gadgets/global";
 
 //============================================================================
 export class WrRecCollIndex extends ItemIndex {
   @property({ type: Object })
   deleteConfirm: WrRecItem | null = null;
-
-  private _poll?: number | NodeJS.Timer;
-
   sortedItems: WrRecItem[] = [];
 
-  @property({ type: Object })
-  shareOpts: unknown;
+  @property({ type: String })
+  nostrPubKey: string | null = null;
 
   get sortKeys() {
     return [
       { key: "title", name: "Title" },
-      { key: "ctime", name: this.dateName },
-      { key: "mtime", name: "Date Modified" },
+      { key: "ctime", name: "Archival Date" },
       { key: "size", name: "Total Size" },
-      { key: "loadUrl", name: "Source" },
     ];
   }
 
-  firstUpdated() {
-    this.loadItems();
-
-    this._poll = setInterval(() => {
-      // this.loadItems();
-    }, 10000);
+  async firstUpdated() {
+    await this.loadItems();
   }
 
   updated(changedProperties: PropertyValues<this>) {
@@ -46,15 +39,71 @@ export class WrRecCollIndex extends ItemIndex {
           detail: { colls: this.sortedItems },
         }),
       );
+
+      if (this.nostrPubKey) {
+        loadRelayList(this.nostrPubKey).then(async (rl) => {
+          const oldest =
+            Math.floor(
+              this.sortedItems.reduce(
+                (oldest, curr) => (curr.ctime < oldest ? curr.ctime : oldest),
+                Date.now(),
+              ) / 1000,
+            ) - 1;
+
+          const events = await pool.querySync(
+            rl.items.filter((r) => r.write).map((r) => r.url),
+            {
+              authors: [this.nostrPubKey!],
+              kinds: [4554],
+              since: oldest,
+            },
+            { label: "earlier-events" },
+          );
+
+          for (const item of this.sortedItems) {
+            // get the blossom hash for this
+            fetch(`${apiPrefix}/c/${item.id}/nostr`, {
+              method: "POST",
+              body: JSON.stringify({
+                command: "prepare",
+              }),
+              headers: { "Content-Type": "application/json" },
+            })
+              .then((r) => r.json())
+              .then((authEvent: NostrEvent) => {
+                const blossomHash = authEvent.tags.find(
+                  ([name]) => name === "x",
+                )![1];
+
+                // check if it matches any of the events we had published before
+                for (const event of events) {
+                  if (
+                    event.tags.find(
+                      ([name, url]) =>
+                        name === "url" && url.includes("/" + blossomHash),
+                    )
+                  ) {
+                    item.published = event;
+                    this.requestUpdate();
+                    break;
+                  }
+                }
+              });
+          }
+        });
+      }
     }
   }
 
   renderItemInfo(item: WrRecItem) {
+    console.log("rendering", item, "published?", item.published);
+
     return html` <wr-rec-coll-info
       style="overflow: visible"
       data-coll="${item.id!}"
       .item=${item}
-      .shareOpts=${this.shareOpts}
+      .nostrPubKey=${this.nostrPubKey}
+      .published=${item.published}
     >
     </wr-rec-coll-info>`;
   }

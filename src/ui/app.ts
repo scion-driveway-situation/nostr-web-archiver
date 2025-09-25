@@ -1,5 +1,8 @@
 import { html, css, wrapCss, apiPrefix } from "replaywebpage";
 import { ReplayWebApp, Embed, Loader } from "replaywebpage";
+import prettyBytes from "pretty-bytes";
+import "nostr-web-components/nostr-name";
+import { npubEncode } from "@nostr/tools/nip19";
 
 import fasUpload from "@fortawesome/fontawesome-free/svgs/solid/upload.svg";
 import fasCog from "@fortawesome/fontawesome-free/svgs/solid/cog.svg";
@@ -10,12 +13,8 @@ import "./coll-info";
 import "./recordembed";
 import "./coll-index";
 
-import prettyBytes from "pretty-bytes";
-
-import "nostr-web-components/nostr-name";
-import { npubEncode } from "@nostr/tools/nip19";
-
 import { getLocalOption, setLocalOption } from "../localstorage";
+import type { WrRecItem } from "../types";
 
 const VERSION = __AWP_VERSION__;
 
@@ -23,7 +22,7 @@ window.wnjParams = { position: "bottom", startHidden: true, compactMode: true };
 
 //============================================================================
 class ArchiveWebApp extends ReplayWebApp {
-  colls: { id: string; title?: string; loadUrl?: string }[];
+  colls: WrRecItem[];
   settingsError: string;
   settingsTab: string;
   loadedCollId?: string | null;
@@ -49,13 +48,6 @@ class ArchiveWebApp extends ReplayWebApp {
 
     this.settingsTab = localStorage.getItem("settingsTab") || "prefs";
     this.nostrPubKey = localStorage.getItem("nostrPubKey");
-    if (this.nostrPubKey) {
-      window.nostr?.getPublicKey().then((pk) => {
-        if (this.nostrPubKey !== pk) {
-          this.nostrPubKey = null;
-        }
-      });
-    }
 
     if (window.archivewebpage) {
       // @ts-expect-error - TS7006 - Parameter 'progress' implicitly has an 'any' type.
@@ -105,13 +97,9 @@ class ArchiveWebApp extends ReplayWebApp {
     return {
       ...ReplayWebApp.properties,
 
-      showStartRecord: { type: Boolean },
       colls: { type: Array },
-      selCollId: { type: String },
-      selCollTitle: { type: String },
       recordUrl: { type: String },
 
-      showNew: { type: String },
       showImport: { type: Boolean },
 
       loadedCollId: { type: String },
@@ -153,26 +141,32 @@ class ArchiveWebApp extends ReplayWebApp {
   }
 
   firstUpdated() {
-    this.embed = this.pageParams.get("embed") || "";
-
-    if (this.embed) {
-      return super.firstUpdated();
-    }
-
     this.checkSW();
-
     this.initRoute();
 
     window.addEventListener("popstate", () => {
       this.initRoute();
     });
+
+    // ensure we're still logged in with this same pubkey available on window.nostr
+    if (this.nostrPubKey) {
+      setTimeout(() => {
+        window.nostr?.getPublicKey().then((pk) => {
+          if (this.nostrPubKey !== pk) {
+            // no: logout
+            this.nostrPubKey = null;
+          }
+        });
+      }, 900);
+    }
+
+    return super.firstUpdated();
   }
 
   handleMessages() {
     // support upload
     window.addEventListener("message", async (event) => {
       if (
-        this.embed &&
         this.loadedCollId &&
         typeof event.data === "object" &&
         event.data.msg_type === "downloadToBlob"
@@ -192,10 +186,6 @@ class ArchiveWebApp extends ReplayWebApp {
 
   // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
   onStartLoad(event) {
-    if (this.embed) {
-      return;
-    }
-
     this.showImport = false;
     this.sourceUrl = event.detail.sourceUrl;
     this.loadInfo = event.detail;
@@ -214,10 +204,7 @@ class ArchiveWebApp extends ReplayWebApp {
       }
     }
 
-    if (this.embed) {
-      this.loadedCollId = event.detail.collInfo?.coll;
-    }
-
+    this.loadedCollId = event.detail.collInfo?.coll;
     super.onCollLoaded(event);
 
     if (
@@ -247,8 +234,8 @@ class ArchiveWebApp extends ReplayWebApp {
   async disableCSP() {
     // necessary for chrome 94> up due to new bug introduced
     //
-    // @ts-expect-error - TS2339 - Property 'embed' does not exist on type 'ArchiveWebApp'. | TS2339 - Property 'chrome' does not exist on type 'Window & typeof globalThis'. | TS2339 - Property 'chrome' does not exist on type 'Window & typeof globalThis'.
-    if (this.embed || !self.chrome?.runtime) {
+    // @ts-expect-error - TS2339 - Property 'chrome' does not exist on type 'Window & typeof globalThis'. | TS2339 - Property 'chrome' does not exist on type 'Window & typeof globalThis'.
+    if (!self.chrome?.runtime) {
       return;
     }
 
@@ -257,7 +244,7 @@ class ArchiveWebApp extends ReplayWebApp {
       return;
     }
 
-    console.log("attempt to disable CSP to ensure replay works");
+    console.debug("attempt to disable CSP to ensure replay works");
     const tabId = await new Promise((resolve) => {
       // @ts-expect-error - TS7006 - Parameter 'msg' implicitly has an 'any' type.
       chrome.tabs.getCurrent((msg) => resolve(msg.id));
@@ -424,9 +411,8 @@ class ArchiveWebApp extends ReplayWebApp {
       </section>
 
       <wr-rec-coll-index
-        dateName="Date Created"
-        headerName="Archived Items"
-        .shareOpts=${{ nostrPubKey: this.nostrPubKey }}
+        headerName=""
+        .nostrPubKey=${this.nostrPubKey}
         @colls-updated=${this.onCollsLoaded}
         @do-upload=${
           // @ts-expect-error - TS2339 - Property 'uploadCollOpts' does not exist on type 'ArchiveWebApp'.
@@ -439,13 +425,7 @@ class ArchiveWebApp extends ReplayWebApp {
   }
 
   render() {
-    // @ts-expect-error - TS2551 - Property 'showStartRecord' does not exist on type 'ArchiveWebApp'. Did you mean 'onStartRecord'?
-    return html` ${this.showStartRecord ? this.renderStartModal() : ""}
-    ${
-      // @ts-expect-error - TS2339 - Property 'showNew' does not exist on type 'ArchiveWebApp'.
-      this.showNew ? this.renderNewCollModal() : ""
-    }
-    ${this.showImport ? this.renderImportModal() : ""}
+    return html` ${this.showImport ? this.renderImportModal() : ""}
     ${
       // @ts-expect-error - TS2551 - Property 'showDownloadProgress' does not exist on type 'ArchiveWebApp'. Did you mean 'onDownloadProgress'? | TS2339 - Property 'download' does not exist on type 'ArchiveWebApp'.
       this.showDownloadProgress && this.download
@@ -459,15 +439,13 @@ class ArchiveWebApp extends ReplayWebApp {
     return html` <wr-rec-coll
       .editable="${true}"
       .clearable="${false}"
-      .browsable="${!this.embed}"
       .loadInfo="${this.getLoadInfo(this.sourceUrl || "")}"
       .appLogo="${this.mainLogo}"
       .autoUpdateInterval=${
-        // @ts-expect-error - TS2339 - Property 'embed' does not exist on type 'ArchiveWebApp'. | TS2551 - Property 'showDownloadProgress' does not exist on type 'ArchiveWebApp'. Did you mean 'onDownloadProgress'?
-        this.embed || this.showDownloadProgress ? 0 : 10
+        // @ts-expect-error - TS2551 - Property 'showDownloadProgress' does not exist on type 'ArchiveWebApp'. Did you mean 'onDownloadProgress'?
+        this.showDownloadProgress ? 0 : 10
       }
       .swName=${this.swName ?? null}
-      .embed="${this.embed}"
       .sourceUrl="${this.sourceUrl}"
       appName="${this.appName}"
       appVersion=${VERSION}
@@ -479,30 +457,6 @@ class ArchiveWebApp extends ReplayWebApp {
         (e) => (this.uploadCollOpts = e.detail)
       }
     ></wr-rec-coll>`;
-  }
-
-  renderCollList(text = "") {
-    return html`
-      <div class="dropdown-row">
-        <span>${text}&nbsp;</span>
-        <div class="select is-small">
-          <select @change="${this.onSelectColl}">
-            ${this.colls?.map(
-              (coll) =>
-                html` <option
-                  value="${coll.id}"
-                  ?selected="${
-                    // @ts-expect-error - TS2339 - Property 'selCollId' does not exist on type 'ArchiveWebApp'.
-                    this.selCollId === coll.id
-                  }"
-                >
-                  ${coll.title || coll.loadUrl}
-                </option>`,
-            )}
-          </select>
-        </div>
-      </div>
-    `;
   }
 
   renderImportModal() {
@@ -817,47 +771,10 @@ class ArchiveWebApp extends ReplayWebApp {
   }
 
   // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
-  async onStartRecord(event) {
-    event.preventDefault();
-    // @ts-expect-error - TS2339 - Property 'renderRoot' does not exist on type 'ArchiveWebApp'.
-    const url = this.renderRoot.querySelector("#url").value;
-
-    const previewCheckbox = this.renderRoot.querySelector("#preview");
-    // @ts-expect-error - TS2339 - Property 'checked' does not exist on type 'Element'.
-    const isPreview = previewCheckbox?.checked;
-
-    // @ts-expect-error - TS2551 - Property 'showStartRecord' does not exist on type 'ArchiveWebApp'. Did you mean 'onStartRecord'?
-    this.showStartRecord = false;
-
-    // @ts-expect-error - TS2339 - Property 'selCollId' does not exist on type 'ArchiveWebApp'.
-    const collId = this.selCollId;
-
-    await setLocalOption("defaultCollId", collId);
-
-    // @ts-expect-error - TS2339 - Property 'chrome' does not exist on type 'Window & typeof globalThis'. | TS2339 - Property 'chrome' does not exist on type 'Window & typeof globalThis'.
-    if (self.chrome?.runtime) {
-      chrome.runtime.sendMessage({
-        msg: "startNew",
-        url,
-        collId,
-      });
-    } else if (window.archivewebpage?.record) {
-      const startRec = !isPreview;
-      window.archivewebpage.record({ url, collId, startRec });
-    }
-    return false;
-  }
-
-  // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
   override async onTitle(event): void {
     super.onTitle(event);
 
-    if (
-      this.embed &&
-      this.loadedCollId &&
-      event.detail.replayTitle &&
-      event.detail.title
-    ) {
+    if (this.loadedCollId && event.detail.replayTitle && event.detail.title) {
       try {
         await fetch(`${apiPrefix}/c/${this.loadedCollId}/pageTitle`, {
           method: "POST",
@@ -874,7 +791,6 @@ class ArchiveWebApp extends ReplayWebApp {
     event.preventDefault();
 
     localStorage.setItem("settingsTab", this.settingsTab);
-
     this.showSettings = false;
 
     return false;

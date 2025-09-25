@@ -2,7 +2,7 @@ import { API, type SWCollections, tsToDate } from "@webrecorder/wabac/swlib";
 import { sha256 } from "@noble/hashes/sha256";
 import { bytesToHex } from "@noble/hashes/utils";
 
-import { Downloader, type Metadata } from "./downloader";
+import { Downloader } from "./downloader";
 import { RecProxy } from "./recproxy";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -13,7 +13,6 @@ const DEFAULT_SOFTWARE_STRING = `Nostr Web Archiver ${__AWP_VERSION__}, using wa
 // ===========================================================================
 class ExtAPI extends API {
   softwareString = "";
-  uploading: Map<string, CountingStream> = new Map<string, CountingStream>();
 
   constructor(
     collections: SWCollections,
@@ -30,9 +29,6 @@ class ExtAPI extends API {
       ...super.routes,
       nostr: ["c/:coll/nostr", "POST"],
       downloadPages: "c/:coll/dl",
-      upload: ["c/:coll/upload", "POST"],
-      uploadStatus: "c/:coll/upload",
-      uploadDelete: ["c/:coll/upload", "DELETE"],
       recPending: "c/:coll/recPending",
       pageTitle: ["c/:coll/pageTitle", "POST"],
       publicKey: "publicKey",
@@ -53,15 +49,6 @@ class ExtAPI extends API {
       case "downloadPages":
         return await this.handleDownload(params);
 
-      case "upload":
-        return await this.handleUpload(params, request, event);
-
-      case "uploadStatus":
-        return await this.getUploadStatus(params);
-
-      case "uploadDelete":
-        return await this.deleteUpload(params);
-
       case "recPending":
         return await this.recordingPending(params);
 
@@ -79,8 +66,8 @@ class ExtAPI extends API {
     const data = await request.json();
 
     // ensure the archive is built correctly by the Downloader
-    params._query.set('format', 'wacz');
-    params._query.set('pages', 'all');
+    params._query.set("format", "wacz");
+    params._query.set("pages", "all");
 
     // when it is first called it's with a command to "prepare", so we prepare the upload
     if (data.command === "prepare") {
@@ -119,14 +106,17 @@ class ExtAPI extends API {
 
       const results = await Promise.allSettled(
         data.blossomServers.map(async (server: string) => {
-          const response = await fetch(server + "/upload", {
-            method: "PUT",
-            body: file,
-            headers: {
-              "Content-Type": "application/wacz",
-              Authorization: "Nostr " + btoa(JSON.stringify(data.authEvent)),
+          const response = await fetch(
+            server + (server.endsWith("/") ? "" : "/") + "upload",
+            {
+              method: "PUT",
+              body: file,
+              headers: {
+                "Content-Type": "application/wacz",
+                Authorization: "Nostr " + btoa(JSON.stringify(data.authEvent)),
+              },
             },
-          });
+          );
 
           if (response.status < 300) {
             return await response.json().then((j) => j.url);
@@ -173,6 +163,16 @@ class ExtAPI extends API {
         }
       }
 
+      // if the archive title has a domain-like name use it as the first "r" value
+      try {
+        const main = new URL("https://" + coll.title).host;
+        tags.push(["r", main]);
+        domains.delete(main);
+      } catch (_) {
+        /***/
+      }
+
+      // then add other domains if they are relevant
       for (const [host, score] of domains) {
         if (score > pages.length / 10) {
           tags.push(["r", host]);
@@ -215,150 +215,6 @@ class ExtAPI extends API {
         pageList,
       }),
     };
-  }
-
-  async handleUpload(params: RouteMatch, request: Request, event: FetchEvent) {
-    const uploading = this.uploading;
-
-    const prevUpload = uploading.get(params.coll);
-
-    const { url, headers, abortUpload } = await request.json();
-
-    if (prevUpload && prevUpload.status === "uploading") {
-      if (abortUpload && prevUpload.abort) {
-        prevUpload.abort();
-        return { aborted: true };
-      }
-      return { error: "already_uploading" };
-    } else if (abortUpload) {
-      return { error: "not_uploading" };
-    }
-
-    const { dl, error } = await this.getDownloader(params);
-    if (error) {
-      return error;
-    }
-    const dlResp = await dl.download();
-    if (!(dlResp instanceof Response)) {
-      return dlResp;
-    }
-    const filename = dlResp.filename || "";
-
-    const abort = new AbortController();
-    const signal = abort.signal;
-
-    const counter = new CountingStream(dl.metadata.size, abort);
-
-    const body = dlResp.body!.pipeThrough(counter.transformStream());
-
-    try {
-      const urlObj = new URL(url);
-      urlObj.searchParams.set("filename", filename || "");
-      urlObj.searchParams.set("name", dl.metadata["title"] || filename || "");
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-      const fetchPromise = fetch(urlObj.href, {
-        method: "PUT",
-        headers,
-        duplex: "half",
-        body,
-        signal,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any);
-      uploading.set(params.coll, counter);
-      if (event.waitUntil) {
-        event.waitUntil(
-          this.uploadFinished(
-            fetchPromise,
-            params.coll,
-            dl.metadata,
-            filename,
-            counter,
-          ),
-        );
-      }
-      return { uploading: true };
-    } catch (e: unknown) {
-      uploading.delete(params.coll);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return { error: "upload_failed", details: (e as any).toString() };
-    }
-  }
-
-  async uploadFinished(
-    fetchPromise: Promise<Response>,
-    collId: string,
-    metadata: Metadata,
-    filename: string,
-    counter: CountingStream,
-  ) {
-    try {
-      const resp = await fetchPromise;
-      const json = await resp.json();
-
-      console.log(`Upload finished for ${filename} ${collId}`);
-
-      metadata.uploadTime = new Date().getTime();
-      metadata.uploadId = json.id;
-      if (!metadata.mtime) {
-        metadata.mtime = metadata.uploadTime;
-      }
-      if (!metadata.ctime) {
-        metadata.ctime = metadata.uploadTime;
-      }
-      await this.collections.updateMetadata(
-        collId,
-        metadata as Record<string, string>,
-      );
-      counter.status = "done";
-    } catch (e) {
-      console.log(`Upload failed for ${filename} ${collId}`);
-      console.log(e);
-      counter.status = counter.aborted ? "aborted" : "failed";
-    }
-  }
-
-  async deleteUpload(params: RouteMatch) {
-    const collId = params.coll;
-
-    this.uploading.delete(collId);
-
-    const coll = await this.collections.loadColl(collId);
-
-    if (coll?.metadata) {
-      coll.metadata.uploadTime = null;
-      coll.metadata.uploadId = null;
-      await this.collections.updateMetadata(collId, coll.metadata);
-      return { deleted: true };
-    }
-
-    return { deleted: false };
-  }
-
-  async getUploadStatus(params: RouteMatch) {
-    let result: Metadata = {};
-    const counter = this.uploading.get(params.coll);
-
-    if (!counter) {
-      result = { status: "idle" };
-    } else {
-      const { size, totalSize, status } = counter;
-      result = { status, size, totalSize };
-
-      if (status !== "uploading") {
-        this.uploading.delete(params.coll);
-      }
-    }
-
-    const coll = await this.collections.loadColl(params.coll);
-
-    if (coll?.metadata) {
-      result.uploadTime = coll.metadata.uploadTime;
-      result.uploadId = coll.metadata.uploadId;
-      result.ctime = coll.metadata.ctime;
-      result.mtime = coll.metadata.mtime;
-    }
-
-    return result;
   }
 
   async recordingPending(params: RouteMatch) {
@@ -410,46 +266,6 @@ class ExtAPI extends API {
     await coll.store.db.put("pages", page);
 
     return { added: true };
-  }
-}
-
-// ===========================================================================
-class CountingStream {
-  totalSize: number;
-  status: string;
-  size = 0;
-  _abort?: AbortController;
-  aborted: boolean;
-
-  constructor(totalSize?: number, abort?: AbortController) {
-    this.totalSize = totalSize || 0;
-    this.status = "uploading";
-    this.size = 0;
-    this._abort = abort;
-    this.aborted = false;
-  }
-
-  abort() {
-    if (this._abort) {
-      this._abort.abort();
-      this.aborted = true;
-    }
-  }
-
-  transformStream() {
-    const counterStream = this;
-
-    return new TransformStream({
-      start() {
-        counterStream.size = 0;
-      },
-
-      transform(chunk, controller) {
-        counterStream.size += chunk.length;
-        //console.log(`Uploaded: ${counterStream.size}`);
-        controller.enqueue(chunk);
-      },
-    });
   }
 }
 

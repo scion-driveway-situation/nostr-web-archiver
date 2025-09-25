@@ -294,12 +294,6 @@ chrome.runtime.onMessage.addListener(
   // @ts-expect-error - TS7006 - Parameter 'message' implicitly has an 'any' type.
   async (message /*sender, sendResponse*/) => {
     switch (message.msg) {
-      case "startNew":
-        newRecUrl = message.url;
-        newRecCollId = message.collId;
-        chrome.tabs.create({ url: "about:blank" });
-        break;
-
       case "disableCSP":
         disableCSPForTab(message.tabId);
         break;

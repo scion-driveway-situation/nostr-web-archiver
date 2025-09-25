@@ -23,9 +23,6 @@ class WrRecColl extends Item {
   @property({ type: String })
   sourceUrl: string | null = null;
 
-  @property({ type: Object })
-  shareOpts: Record<string, string> = {};
-
   @property({ type: Boolean })
   showFinish = true;
 
@@ -221,7 +218,6 @@ class WrRecColl extends Item {
       <wr-rec-coll-info
         class="is-list"
         .item="${itemInfo}"
-        .shareOpts=${this.shareOpts}
         ?detailed="${true}"
       ></wr-rec-coll-info>
     </div>`;

@@ -124,8 +124,6 @@ type DataPackageJSON = {
 };
 
 export type Metadata = {
-  uploadId?: string;
-  uploadTime?: number;
   ctime?: number;
   mtime?: number;
   size?: number;
