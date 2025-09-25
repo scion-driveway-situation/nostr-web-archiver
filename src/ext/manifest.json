@@ -1,6 +1,6 @@
 {
   "name": "Nostr Web Archiver",
-  "description": "Archive websites and publish them to blossom for decentralized preservation",
+  "description": "Archive websites, save them to Blossom, announce them on Nostr",
   "version": "$VERSION",
   "permissions": [
     "debugger",
