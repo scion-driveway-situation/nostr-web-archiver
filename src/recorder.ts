@@ -540,11 +540,8 @@ class Recorder {
   async sessionClose(sessions = []) {
     await this.send("Page.disable");
     await this.send("DOMSnapshot.disable");
-
     await this.send("Debugger.disable");
-
     await this.send("Network.disable", null, sessions);
-
     await this.send("Fetch.disable", null, sessions);
 
     try {

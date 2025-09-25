@@ -712,7 +712,7 @@ class Downloader {
 
     const path = DATAPACKAGE_FILENAME;
 
-    const data: { path: string; hash: string; signedData?: DataSignature } = {
+    const data: { path: string; hash: string } = {
       path,
       hash,
     };

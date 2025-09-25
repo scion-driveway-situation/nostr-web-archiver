@@ -1,31 +1,25 @@
 import { html, css, wrapCss, apiPrefix } from "replaywebpage";
 import { ReplayWebApp, Embed, Loader } from "replaywebpage";
 
-import fasPlus from "@fortawesome/fontawesome-free/svgs/solid/plus.svg";
-
 import fasUpload from "@fortawesome/fontawesome-free/svgs/solid/upload.svg";
 import fasCog from "@fortawesome/fontawesome-free/svgs/solid/cog.svg";
+import fasRoad from "@fortawesome/fontawesome-free/svgs/solid/road.svg";
 
 import "./coll";
 import "./coll-info";
 import "./recordembed";
 import "./coll-index";
 
-import wrRec from "../assets/icons/recLogo.svg";
 import prettyBytes from "pretty-bytes";
 
 import "nostr-web-components/nostr-name";
-import { nip19 } from "@nostr/tools";
+import { npubEncode } from "@nostr/tools/nip19";
 
 import { getLocalOption, setLocalOption } from "../localstorage";
 
 const VERSION = __AWP_VERSION__;
 
-(
-  window as typeof window & {
-    wnjParams: { position: string, startHidden: boolean; compactMode: boolean };
-  }
-).wnjParams = { position: 'bottom', startHidden: true, compactMode: true };
+window.wnjParams = { position: "bottom", startHidden: true, compactMode: true };
 
 //============================================================================
 class ArchiveWebApp extends ReplayWebApp {
@@ -393,7 +387,7 @@ class ArchiveWebApp extends ReplayWebApp {
                         title="${this.nostrPubKey}"
                         @click=${() =>
                           window.open(
-                            `nostr:${nip19.npubEncode(this.nostrPubKey!)}`,
+                            `nostr:${npubEncode(this.nostrPubKey!)}`,
                             "_blank",
                           )}
                       >
@@ -418,7 +412,7 @@ class ArchiveWebApp extends ReplayWebApp {
                         <fa-icon
                           size="1.0em"
                           aria-hidden="true"
-                          .svg="${fasCog}"
+                          .svg="${fasRoad}"
                         ></fa-icon>
                       </span>
                       <span class="is-hidden-mobile">Login to Nostr</span>

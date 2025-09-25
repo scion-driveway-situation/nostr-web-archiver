@@ -1,6 +1,6 @@
 import { html, css, wrapCss, apiPrefix } from "replaywebpage";
-import {pool} from '@nostr/gadgets/global';
-import {loadRelayList} from '@nostr/gadgets/lists';
+import { pool } from "@nostr/gadgets/global";
+import { loadRelayList } from "@nostr/gadgets/lists";
 import prettyBytes from "pretty-bytes";
 
 import fasDownload from "@fortawesome/fontawesome-free/svgs/solid/download.svg";
@@ -14,11 +14,9 @@ import { type WrRecItem } from "../types";
 //============================================================================
 class WrRecCollInfo extends ItemInfo {
   shareWait = false;
-  showShareMenu = false;
 
   items?: WrRecItem[];
   item: WrRecItem | null = null;
-  isUploadNeeded?: boolean;
   shareOpts: TODOFixMe;
 
   static get properties() {
@@ -26,9 +24,6 @@ class WrRecCollInfo extends ItemInfo {
       item: { type: Object },
       detailed: { type: Boolean },
       shareWait: { type: Boolean },
-      showShareMenu: { type: Boolean },
-      isUploadNeeded: { type: Boolean },
-
       shareOpts: { type: Object },
     };
   }
@@ -90,17 +85,6 @@ class WrRecCollInfo extends ItemInfo {
     `;
   }
 
-  firstUpdated() {
-    this.renderRoot.addEventListener(
-      "click",
-      () => (this.showShareMenu = false),
-    );
-
-    this.isUploadNeeded = Boolean(
-      this.item?.uploadTime && this.item.mtime > this.item.uploadTime,
-    );
-  }
-
   // @ts-expect-error - TS7006 - Parameter 'changedProps' implicitly has an 'any' type.
   updated(changedProps) {
     if (changedProps.has("shareOpts") && this.shareOpts) {
@@ -115,10 +99,6 @@ class WrRecCollInfo extends ItemInfo {
       ) {
         this.item = { ...this.item, sourceUrl: "local://main.archive" };
       }
-
-      this.isUploadNeeded = Boolean(
-        this.item?.uploadTime && this.item.mtime > this.item.uploadTime,
-      );
     }
   }
 
@@ -128,15 +108,17 @@ class WrRecCollInfo extends ItemInfo {
     const hasNostr = !!this.shareOpts?.nostrPubKey;
 
     return html`
-      <div class="columns">
+      <div class="columns is-vcentered">
         <div class="column is-2">
           <p class="minihead">Name</p>
           <span class="subtitle has-text-weight-bold">
-            ${detailed || coll?.sourceUrl == null
-              ? html` ${coll?.title} `
-              : html` <a href="?source=${encodeURIComponent(coll.sourceUrl)}"
-                  >${coll?.title}</a
-                >`}
+            ${
+              detailed || coll?.sourceUrl == null
+                ? html` ${coll?.title} `
+                : html` <a href="?source=${encodeURIComponent(coll.sourceUrl)}"
+                    >${coll?.title}</a
+                  >`
+            }
           </span>
         </div>
 
@@ -153,8 +135,9 @@ class WrRecCollInfo extends ItemInfo {
           <p class="minihead">Actions</p>
           <div class="button-row is-flex">
             <a
-              href="${apiPrefix}/c/${this.item
-                ?.id}/dl?format=wacz&amp;pages=all"
+              href="${apiPrefix}/c/${
+                this.item?.id
+              }/dl?format=wacz&amp;pages=all"
               class="button is-small"
               title="Download WACZ"
             >
@@ -162,64 +145,112 @@ class WrRecCollInfo extends ItemInfo {
                 <fa-icon aria-hidden="true" .svg="${fasDownload}"></fa-icon>
               </span>
             </a>
-          </div>
-          <div class="is-flex is-flex-direction-column">
-            <button
-              class="button is-small ${this.shareWait ? "is-loading" : ""}"
-              @click="${this.onShare}"
-            >
-              <span class="icon is-small">
-                <fa-icon .svg="${fasUpload}"></fa-icon>
-              </span>
-              <span>Publish</span>
-            </button>
+              ${
+                hasNostr
+                  ? html`
+                      <button
+                        class="button is-small ${this.shareWait
+                          ? "is-loading"
+                          : ""}"
+                        @click="${this.onShare}"
+                      >
+                        <span class="icon is-small">
+                          <fa-icon .svg="${fasUpload}"></fa-icon>
+                        </span>
+                        <span>Publish</span>
+                      </button>
+                    `
+                  : html``
+              }
+            </div>
           </div>
         </div>
 
-        ${coll?.loadUrl
-          ? html` <div class="column is-3">
-              <p class="minihead">Imported From</p>
-              ${coll.loadUrl}
-              <a
-                @click="${
-                  // @ts-expect-error - TS7006 - Parameter 'e' implicitly has an 'any' type.
-                  (e) => this.onCopy(e, coll.loadUrl)
-                }"
-                class="copy"
-                ><fa-icon .svg="${fasCopy}"></fa-icon
-              ></a>
-            </div>`
-          : ""}
+        ${
+          coll?.loadUrl
+            ? html` <div class="column is-3">
+                <p class="minihead">Imported From</p>
+                ${coll.loadUrl}
+                <a
+                  @click="${
+                    // @ts-expect-error - TS7006 - Parameter 'e' implicitly has an 'any' type.
+                    (e) => this.onCopy(e, coll.loadUrl)
+                  }"
+                  class="copy"
+                  ><fa-icon .svg="${fasCopy}"></fa-icon
+                ></a>
+              </div>`
+            : ""
+        }
       </div>
     `;
-  }
-
-  // @ts-expect-error - TS7006 - Parameter 'event' implicitly has an 'any' type.
-  onShowShareMenu(event) {
-    event.preventDefault();
-    event.stopPropagation();
-    this.showShareMenu = !this.showShareMenu;
   }
 
   async onShare() {
     this.shareWait = true;
 
     try {
-      const rl = loadRelayList()
-      pool.publish
-
-      const resp = await fetch(`${apiPrefix}/c/${this.item!.id}/nostr`, {
+      // first call the backend (service worker) to get the blossom auth event
+      const authEvent = await fetch(`${apiPrefix}/c/${this.item!.id}/nostr`, {
         method: "POST",
         body: JSON.stringify({
-          nostrPubKey: this.shareOpts?.nostrPubKey,
+          command: "prepare",
         }),
-      });
-      if (!resp.ok) {
-        throw new Error("Share failed");
+        headers: { "Content-Type": "application/json" },
+      }).then((r) => r.json());
+
+      // get this relay list as we'll use it
+      const rl = await loadRelayList(this.shareOpts.nostrPubKey);
+
+      // gather the blossom server URLs here
+      const events = await pool.querySync(
+        rl.items.filter((r) => r.write).map((r) => r.url),
+        {
+          kinds: [10063],
+          authors: [this.shareOpts!.nostrPubKey],
+          limit: 1,
+        },
+      );
+      if (!events?.length) {
+        throw new Error("no blossom servers configured");
       }
-      console.log("Shared to nostr");
+      const blossomServers = events[0].tags
+        .filter(([name]) => name === "server")
+        .map(([_, url]) => url);
+
+      // then get the tags from the service worker backend (they will include metadata and the upload URLs)
+      const tags = await fetch(`${apiPrefix}/c/${this.item!.id}/nostr`, {
+        method: "POST",
+        body: JSON.stringify({
+          command: "finish",
+          blossomServers,
+          authEvent: await window.nostr.signEvent(authEvent),
+        }),
+        headers: { "Content-Type": "application/json" },
+      }).then((r) => r.json());
+
+      const event = await window.nostr.signEvent({
+        kind: 4554,
+        created_at: Math.round(Date.now() / 1000),
+        content: "",
+        tags,
+      });
+
+      await Promise.any(
+        pool.publish(
+          rl.items.filter((r) => r.write).map((r) => r.url),
+          event,
+          {
+            onauth(evt) {
+              return window.nostr.signEvent(evt);
+            },
+          },
+        ),
+      );
+
+      console.log("published to nostr");
     } catch (e) {
-      console.log("Nostr share failed", e);
+      console.log("nostr share failed", e);
     }
 
     this.shareWait = false;

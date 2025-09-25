@@ -1,3 +1,9 @@
+import type {
+  NostrEvent,
+  EventTemplate,
+  VerifiedEvent,
+} from "@nostr/tools/core";
+
 declare module "*.svg";
 declare module "*.html";
 declare module "*.scss";
@@ -15,10 +21,14 @@ declare type TODOFixMe = any;
 
 declare const pdfjsLib: TODOFixMe;
 
-interface Window {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-imports
-  archivewebpage?: import("./electron/electron-rec-preload").GlobalAPI;
-  nostr?: {
-    getPublicKey(): Promise<string>;
-  };
+declare global {
+  interface Window {
+    // eslint-disable-next-line @typescript-eslint/consistent-type-imports
+    archivewebpage?: import("./electron/electron-rec-preload").GlobalAPI;
+    wnjParams: { position: string; startHidden: boolean; compactMode: boolean };
+    nostr: {
+      getPublicKey(): Promise<string>;
+      signEvent(evt: EventTemplate): Promise<VerifiedEvent>;
+    };
+  }
 }
