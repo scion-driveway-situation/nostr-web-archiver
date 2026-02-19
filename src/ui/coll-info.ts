@@ -41,6 +41,12 @@ class WrRecCollInfo extends ItemInfo {
   @property({ type: Array })
   selectedBlossomServers: string[] = [];
 
+  @property({ type: String })
+  publishStatus = "";
+
+  @property({ type: Array })
+  publishErrors: string[] = [];
+
   static get properties() {
     return {
       item: { type: Object },
@@ -53,6 +59,8 @@ class WrRecCollInfo extends ItemInfo {
       availableBlossomServers: { type: Array },
       selectedRelays: { type: Array },
       selectedBlossomServers: { type: Array },
+      publishStatus: { type: String },
+      publishErrors: { type: Array },
     };
   }
 
@@ -166,6 +174,14 @@ class WrRecCollInfo extends ItemInfo {
         justify-content: flex-end;
         gap: 0.5rem;
         margin-top: 1.5rem;
+      }
+
+      .publish-progress {
+        min-width: 120px;
+      }
+
+      .publish-progress .progress {
+        margin-bottom: 0.25rem;
       }
 
       ${ItemInfo.compStyles}
@@ -302,17 +318,29 @@ class WrRecCollInfo extends ItemInfo {
             </a>
             ${this.nostrPubKey && !this.published
               ? html`
-                  <button
-                    class="button is-small ${this.publishWait
-                      ? "is-loading"
-                      : ""}"
-                    @click="${this.onPublish}"
-                  >
-                    <span class="icon is-small">
-                      <fa-icon .svg="${fasUpload}"></fa-icon>
-                    </span>
-                    <span>Publish</span>
-                  </button>
+                  ${this.publishWait
+                    ? html`
+                        <div class="publish-progress">
+                          <progress
+                            class="progress is-small is-primary"
+                            max="100"
+                          ></progress>
+                          <p class="is-size-7 has-text-grey">
+                            ${this.publishStatus}
+                          </p>
+                        </div>
+                      `
+                    : html`
+                        <button
+                          class="button is-small"
+                          @click="${this.onPublish}"
+                        >
+                          <span class="icon is-small">
+                            <fa-icon .svg="${fasUpload}"></fa-icon>
+                          </span>
+                          <span>Publish</span>
+                        </button>
+                      `}
                 `
               : html``}
           </div>
@@ -341,6 +369,7 @@ class WrRecCollInfo extends ItemInfo {
   async onPublish() {
     // Load available relays and blossom servers, then show the selector modal
     this.publishWait = true;
+    this.publishStatus = "Loading relays...";
 
     try {
       // Get the relay list
@@ -375,6 +404,7 @@ class WrRecCollInfo extends ItemInfo {
     } catch (e) {
       console.log("Failed to load relays", e);
       alert(`Failed to load relays: ${e}`);
+      this.publishStatus = "";
     }
 
     this.publishWait = false;
@@ -405,6 +435,8 @@ class WrRecCollInfo extends ItemInfo {
   async confirmAndPublish() {
     this.showRelaySelector = false;
     this.publishWait = true;
+    this.publishStatus = "Preparing WACZ file...";
+    this.publishErrors = [];
 
     try {
       // First call the backend (service worker) to get the blossom auth event
@@ -418,6 +450,8 @@ class WrRecCollInfo extends ItemInfo {
 
       // Then get the tags from the service worker backend (they will include metadata and the upload URLs)
       // Use only the selected blossom servers
+      this.publishStatus = `Uploading to blossom servers (${this.selectedBlossomServers.length})...`;
+
       const tags = await fetch(`${apiPrefix}/c/${this.item!.id}/nostr`, {
         method: "POST",
         body: JSON.stringify({
@@ -428,6 +462,8 @@ class WrRecCollInfo extends ItemInfo {
         headers: { "Content-Type": "application/json" },
       }).then((r) => r.json());
 
+      this.publishStatus = "Signing announcement event...";
+
       const event = await window.nostr.signEvent({
         kind: 4554,
         created_at: Math.round(Date.now() / 1000),
@@ -436,6 +472,8 @@ class WrRecCollInfo extends ItemInfo {
       });
 
       // Publish to only the selected relays
+      this.publishStatus = `Publishing to ${this.selectedRelays.length} Nostr relay(s)...`;
+
       await Promise.any(
         pool.publish(this.selectedRelays, event, {
           onauth(evt) {
@@ -444,12 +482,18 @@ class WrRecCollInfo extends ItemInfo {
         }),
       );
 
+      // Set the published event so UI updates immediately
+      this.published = event;
+      this.publishStatus = "";
+      this.requestUpdate();
+
       console.log(
         `Published to ${this.selectedRelays.length} relay(s) and ${this.selectedBlossomServers.length} blossom server(s)`,
       );
       alert("Successfully published to Nostr!");
     } catch (e) {
       console.log("Nostr share failed", e);
+      this.publishErrors.push(String(e));
       alert(`Failed to publish: ${e}`);
     }
 
