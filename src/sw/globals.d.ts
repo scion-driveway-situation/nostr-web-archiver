@@ -6,3 +6,8 @@ declare const __WEB3_STORAGE_TOKEN__: string;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 declare type TODOFixMe = any;
+
+declare module "@noble/hashes/sha256";
+declare module "@noble/hashes/utils";
+declare module "@/static/index.html";
+declare module "replaywebpage/index.html";

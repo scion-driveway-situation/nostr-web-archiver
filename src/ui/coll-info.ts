@@ -26,6 +26,21 @@ class WrRecCollInfo extends ItemInfo {
   @property({ type: Object })
   published: NostrEvent | null = null;
 
+  @property({ type: Boolean })
+  showRelaySelector = false;
+
+  @property({ type: Array })
+  availableRelays: string[] = [];
+
+  @property({ type: Array })
+  availableBlossomServers: string[] = [];
+
+  @property({ type: Array })
+  selectedRelays: string[] = [];
+
+  @property({ type: Array })
+  selectedBlossomServers: string[] = [];
+
   static get properties() {
     return {
       item: { type: Object },
@@ -33,6 +48,11 @@ class WrRecCollInfo extends ItemInfo {
       publishWait: { type: Boolean },
       nostrPubKey: { type: String },
       published: { type: Object },
+      showRelaySelector: { type: Boolean },
+      availableRelays: { type: Array },
+      availableBlossomServers: { type: Array },
+      selectedRelays: { type: Array },
+      selectedBlossomServers: { type: Array },
     };
   }
 
@@ -89,7 +109,152 @@ class WrRecCollInfo extends ItemInfo {
         width: calc(100% - 0.5em);
       }
 
+      .relay-selector-modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.5);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+      }
+
+      .relay-selector-content {
+        background: white;
+        padding: 2rem;
+        border-radius: 8px;
+        max-width: 600px;
+        max-height: 80vh;
+        overflow-y: auto;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      }
+
+      .relay-checkbox-group {
+        margin-bottom: 1.5rem;
+      }
+
+      .relay-checkbox-item {
+        display: flex;
+        align-items: center;
+        padding: 0.5rem;
+        border: 1px solid #e0e0e0;
+        border-radius: 4px;
+        margin-bottom: 0.5rem;
+      }
+
+      .relay-checkbox-item input {
+        margin-right: 0.75rem;
+      }
+
+      .relay-checkbox-item label {
+        flex: 1;
+        word-break: break-all;
+        font-size: 0.9rem;
+      }
+
+      .relay-section-title {
+        font-weight: bold;
+        margin-bottom: 0.75rem;
+        color: #333;
+      }
+
+      .relay-selector-buttons {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        margin-top: 1.5rem;
+      }
+
       ${ItemInfo.compStyles}
+    `;
+  }
+
+  renderRelaySelector() {
+    return html`
+      <div class="relay-selector-modal" @click="${this.closeRelaySelector}">
+        <div
+          class="relay-selector-content"
+          @click="${(e: Event) => e.stopPropagation()}"
+        >
+          <h3 class="title is-4">Select Relays for Publishing</h3>
+
+          <div class="relay-checkbox-group">
+            <div class="relay-section-title">
+              Nostr Write Relays
+              (${this.selectedRelays.length}/${this.availableRelays.length}
+              selected)
+            </div>
+            ${this.availableRelays.length === 0
+              ? html`<p class="has-text-grey-light">No relays found</p>`
+              : this.availableRelays.map(
+                  (relay) => html`
+                    <div class="relay-checkbox-item">
+                      <input
+                        type="checkbox"
+                        id="relay-${relay}"
+                        .checked="${this.selectedRelays.includes(relay)}"
+                        @change="${(e: Event) =>
+                          this.toggleRelay(
+                            relay,
+                            (e.target as HTMLInputElement).checked,
+                          )}"
+                      />
+                      <label for="relay-${relay}">${relay}</label>
+                    </div>
+                  `,
+                )}
+          </div>
+
+          <div class="relay-checkbox-group">
+            <div class="relay-section-title">
+              Blossom Servers
+              (${this.selectedBlossomServers.length}/${this
+                .availableBlossomServers.length}
+              selected)
+            </div>
+            ${this.availableBlossomServers.length === 0
+              ? html`<p class="has-text-grey-light">
+                  No blossom servers configured
+                </p>`
+              : this.availableBlossomServers.map(
+                  (server) => html`
+                    <div class="relay-checkbox-item">
+                      <input
+                        type="checkbox"
+                        id="blossom-${server}"
+                        .checked="${this.selectedBlossomServers.includes(
+                          server,
+                        )}"
+                        @change="${(e: Event) =>
+                          this.toggleBlossomServer(
+                            server,
+                            (e.target as HTMLInputElement).checked,
+                          )}"
+                      />
+                      <label for="blossom-${server}">${server}</label>
+                    </div>
+                  `,
+                )}
+          </div>
+
+          <div class="relay-selector-buttons">
+            <button class="button" @click="${this.closeRelaySelector}">
+              Cancel
+            </button>
+            <button
+              class="button is-primary"
+              @click="${this.confirmAndPublish}"
+              ?disabled="${this.selectedRelays.length === 0 ||
+              this.selectedBlossomServers.length === 0}"
+            >
+              Publish to Selected Relays
+            </button>
+          </div>
+        </div>
+      </div>
     `;
   }
 
@@ -98,6 +263,7 @@ class WrRecCollInfo extends ItemInfo {
     const detailed = this.detailed;
 
     return html`
+      ${this.showRelaySelector ? this.renderRelaySelector() : ""}
       <div class="columns is-vcentered">
         <div class="column is-5">
           <p class="minihead">Name</p>
@@ -173,10 +339,75 @@ class WrRecCollInfo extends ItemInfo {
   }
 
   async onPublish() {
+    // Load available relays and blossom servers, then show the selector modal
     this.publishWait = true;
 
     try {
-      // first call the backend (service worker) to get the blossom auth event
+      // Get the relay list
+      const rl = await loadRelayList(this.nostrPubKey!);
+      this.availableRelays = rl.items.filter((r) => r.write).map((r) => r.url);
+
+      // Get blossom servers
+      const events = await pool.querySync(
+        this.availableRelays,
+        {
+          kinds: [10063],
+          authors: [this.nostrPubKey!],
+          limit: 1,
+        },
+        { label: "my-blossom" },
+      );
+
+      if (!events?.length) {
+        throw new Error("No blossom servers configured");
+      }
+
+      this.availableBlossomServers = events[0].tags
+        .filter(([name]) => name === "server")
+        .map(([_, url]) => url);
+
+      // Select all by default
+      this.selectedRelays = [...this.availableRelays];
+      this.selectedBlossomServers = [...this.availableBlossomServers];
+
+      // Show the relay selector modal
+      this.showRelaySelector = true;
+    } catch (e) {
+      console.log("Failed to load relays", e);
+      alert(`Failed to load relays: ${e}`);
+    }
+
+    this.publishWait = false;
+  }
+
+  toggleRelay(relay: string, checked: boolean) {
+    if (checked) {
+      this.selectedRelays = [...this.selectedRelays, relay];
+    } else {
+      this.selectedRelays = this.selectedRelays.filter((r) => r !== relay);
+    }
+  }
+
+  toggleBlossomServer(server: string, checked: boolean) {
+    if (checked) {
+      this.selectedBlossomServers = [...this.selectedBlossomServers, server];
+    } else {
+      this.selectedBlossomServers = this.selectedBlossomServers.filter(
+        (s) => s !== server,
+      );
+    }
+  }
+
+  closeRelaySelector() {
+    this.showRelaySelector = false;
+  }
+
+  async confirmAndPublish() {
+    this.showRelaySelector = false;
+    this.publishWait = true;
+
+    try {
+      // First call the backend (service worker) to get the blossom auth event
       const authEvent = await fetch(`${apiPrefix}/c/${this.item!.id}/nostr`, {
         method: "POST",
         body: JSON.stringify({
@@ -185,32 +416,13 @@ class WrRecCollInfo extends ItemInfo {
         headers: { "Content-Type": "application/json" },
       }).then((r) => r.json());
 
-      // get this relay list as we'll use it
-      const rl = await loadRelayList(this.nostrPubKey!);
-
-      // gather the blossom server URLs here
-      const events = await pool.querySync(
-        rl.items.filter((r) => r.write).map((r) => r.url),
-        {
-          kinds: [10063],
-          authors: [this.nostrPubKey!],
-          limit: 1,
-        },
-        { label: "my-blossom" },
-      );
-      if (!events?.length) {
-        throw new Error("no blossom servers configured");
-      }
-      const blossomServers = events[0].tags
-        .filter(([name]) => name === "server")
-        .map(([_, url]) => url);
-
-      // then get the tags from the service worker backend (they will include metadata and the upload URLs)
+      // Then get the tags from the service worker backend (they will include metadata and the upload URLs)
+      // Use only the selected blossom servers
       const tags = await fetch(`${apiPrefix}/c/${this.item!.id}/nostr`, {
         method: "POST",
         body: JSON.stringify({
           command: "finish",
-          blossomServers,
+          blossomServers: this.selectedBlossomServers,
           authEvent: await window.nostr.signEvent(authEvent),
         }),
         headers: { "Content-Type": "application/json" },
@@ -223,21 +435,22 @@ class WrRecCollInfo extends ItemInfo {
         tags,
       });
 
+      // Publish to only the selected relays
       await Promise.any(
-        pool.publish(
-          rl.items.filter((r) => r.write).map((r) => r.url),
-          event,
-          {
-            onauth(evt) {
-              return window.nostr.signEvent(evt);
-            },
+        pool.publish(this.selectedRelays, event, {
+          onauth(evt) {
+            return window.nostr.signEvent(evt) as TODOFixMe;
           },
-        ),
+        }),
       );
 
-      console.log("published to nostr");
+      console.log(
+        `Published to ${this.selectedRelays.length} relay(s) and ${this.selectedBlossomServers.length} blossom server(s)`,
+      );
+      alert("Successfully published to Nostr!");
     } catch (e) {
-      console.log("nostr share failed", e);
+      console.log("Nostr share failed", e);
+      alert(`Failed to publish: ${e}`);
     }
 
     this.publishWait = false;

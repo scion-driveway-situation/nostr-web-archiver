@@ -35,6 +35,7 @@ const moduleSettings = {
       loader: "ts-loader",
       options: {
         onlyCompileBundledFiles: true,
+        transpileOnly: true,
       },
     },
     {
